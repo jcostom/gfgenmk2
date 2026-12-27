@@ -1,7 +1,7 @@
 FeatureScript 3149;
 import(path : "onshape/std/common.fs", version : "3149.0");
 
-// Optional toolbar icon. Upload icon.svg to the same Onshape document, import that tab here with
+// Optional toolbar icon. Upload imgAssets/bin-icon.svg to the same Onshape document, import that tab here with
 // "BinIcon::" in front of the import, and uncomment the "Icon" line above the feature. See the README.
 // BinIcon::import(path : "...", version : "...");
 
