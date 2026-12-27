@@ -15,6 +15,21 @@ It makes bins only. Use any standard Gridfinity base generator for the baseplate
 2. Replace its contents with [gridfinity-bin-mk2.fs](gridfinity-bin-mk2.fs) and commit.
 3. Add **Gridfinity Bin Mk2** to your toolbar as a custom feature.
 
+### Icon (optional)
+
+<img src="icon.svg" width="64" height="64" alt="Gridfinity bin icon">
+
+Without this step the feature works the same but shows Onshape's generic icon. The import contains
+IDs that Onshape assigns to your copy of the file, so it can't be filled in ahead of time.
+
+1. Import [icon.svg](icon.svg) into the same Onshape document. It becomes its own tab.
+2. In the Feature Studio, put the cursor on the commented `BinIcon::import` line near the top. Use the
+   import button to select the icon's tab, and Onshape inserts an `import(...)` line.
+3. Put `BinIcon::` in front of that line, so it reads `BinIcon::import(...)`, and delete the commented one.
+4. Uncomment `"Icon" : BinIcon::BLOB_DATA,` just above the feature, then commit.
+
+When you paste in a newer version of the code, keep your `BinIcon::import` line and uncomment `"Icon"` again.
+
 ## Options
 
 | Option | Default | Range |

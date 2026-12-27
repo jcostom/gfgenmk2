@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <title>Gridfinity bin</title>
+  <!-- Outline: 1x1 bin seen from above one corner -->
+  <path fill="#3c3c3c" d="M14.44 2.1Q16 1.2 17.56 2.1L29.7 9.11Q31 9.85 31 11.35L31 18.14Q31 19.34 29.96 19.94L29.5 20.21L29.5 23.01L17.3 30.05Q16 30.8 14.7 30.05L2.5 23.01L2.5 20.21L2.04 19.94Q1 19.34 1 18.14L1 11.35Q1 9.85 2.3 9.11Z"/>
+  <!-- Stacking lip, along the two far walls -->
+  <path fill="#fafafa" d="M14.96 3.4Q16 2.8 17.04 3.4L29.26 10.45L16 18.1L2.74 10.45Z"/>
+  <!-- Far walls -->
+  <path fill="#a0a0a0" d="M16 5.4L16 10.6L9.5 14.35L4.99 11.75Z"/>
+  <path fill="#707070" d="M16 5.4L27.01 11.75L22.5 14.35L16 10.6Z"/>
+  <!-- Floor -->
+  <path fill="#d0d0d0" d="M16 10.6L22.5 14.35L17.04 17.5Q16 18.1 14.96 17.5L9.5 14.35Z"/>
+  <!-- Near walls -->
+  <path fill="#8c8c8c" d="M16 19.4L2.2 11.44L2.2 18.64L16 26.6Z"/>
+  <path fill="#c4c4c4" d="M16 19.4L29.8 11.44L29.8 18.64L16 26.6Z"/>
+  <!-- Foot -->
+  <path fill="#8c8c8c" d="M16 27.9L3.7 20.8L3.7 22.3L16 29.4Z"/>
+  <path fill="#c4c4c4" d="M16 27.9L28.3 20.8L28.3 22.3L16 29.4Z"/>
+</svg>

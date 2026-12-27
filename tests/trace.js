@@ -29,7 +29,7 @@ s = s
   .replace(/^\s*\/\/.*$/gm, "")
   .replace(/;\s*\/\/.*$/gm, ";")
   .replace(/^FeatureScript.*$/m, "")
-  .replace(/^import.*$/gm, "");
+  .replace(/^(\w+::)?import.*$/gm, "");
 s = strip(s, /annotation\s*\{/);
 s = strip(s, /precondition\s*\{/);
 s = s.replace(

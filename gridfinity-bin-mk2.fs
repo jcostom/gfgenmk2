@@ -1,6 +1,10 @@
 FeatureScript 3149;
 import(path : "onshape/std/common.fs", version : "3149.0");
 
+// Optional toolbar icon. Upload icon.svg to the same Onshape document, import that tab here with
+// "BinIcon::" in front of the import, and uncomment the "Icon" line above the feature. See the README.
+// BinIcon::import(path : "...", version : "...");
+
 // Gridfinity Bin Mk2
 //
 // Heights may be fractional (3.5 = 24.5 mm) and the outer walls and dividers each have their own thickness.
@@ -99,6 +103,7 @@ export enum CompartmentSizing
 annotation {
         "Feature Type Name" : "Gridfinity Bin Mk2",
         "Feature Type Description" : "Gridfinity bin with fractional unit heights and adjustable wall thickness",
+        // "Icon" : BinIcon::BLOB_DATA,
         "Feature Name Template" : "#binName"
     }
 export const gridfinityBinMk2 = defineFeature(function(context is Context, id is Id, definition is map)
