@@ -29,7 +29,7 @@ It makes bins only. Use any standard Gridfinity base generator for the baseplate
 | Scoop | Off | Classic only, at the front or in every row |
 | Magnet holes | Off | Classic and Solid; 6 x 3 mm magnets by default, 1 to 9 mm diameter, 1 to 5 mm deep |
 | Magnet diameter clearance | 0.1 mm | 0 to 0.5 mm, added to the magnet diameter |
-| Screw holes | Off | Classic and Solid; 3 mm diameter by default, 2 to 9.5 mm, 2 to 5 mm deep |
+| Screw holes | Off | Classic and Solid; M3 (2.8 mm hole), M4 (3.7 mm), M5 (4.6 mm) or a custom diameter, such as for heat-set inserts; 2 to 6 mm deep |
 | Compartments | Off | 2 to 50 in each direction, equal or custom sizes |
 | Position | 0 | Half cells in X and Y, height units in Z |
 

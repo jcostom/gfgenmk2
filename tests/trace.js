@@ -131,6 +131,7 @@ const base = {
   magnetClearance: 0.1,
   magnetDepth: 3,
   hasScrews: false,
+  screwSize: "M3",
   screwDiameter: 3,
   screwDepth: 4.75,
   divideX: false,
@@ -193,7 +194,13 @@ add("SOLID-magnets", {
   magnetClearance: 0.5,
   magnetDepth: 5,
 });
-add("SOLID-screws", { style: "SOLID", hasScrews: true, screwDiameter: 4, screwDepth: 5 });
+for (const [screwSize, expectScrew] of [
+  ["M3", 2.8],
+  ["M4", 3.7],
+  ["M5", 4.6],
+  ["CUSTOM", 6],
+])
+  add(`screws-${screwSize}`, { style: "SOLID", hasScrews: true, screwSize, screwDiameter: 6, screwDepth: 6, expectScrew });
 add("round-jenny", { heightUnits: 3.8675309, expectHeight: 3.87 });
 add("round-silly", { heightUnits: 3.000000000002, expectHeight: 3 });
 add("round-offset", { heightUnits: 3.5, offsetZ: 3.8675309, expectOffset: 3.87 });

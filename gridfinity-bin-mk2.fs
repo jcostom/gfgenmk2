@@ -56,7 +56,7 @@ const MAGNET_DIAMETER_BOUNDS = { (millimeter) : [1, 6, 9] } as LengthBoundSpec;
 const MAGNET_CLEARANCE_BOUNDS = { (millimeter) : [0, 0.1, 0.5] } as LengthBoundSpec;
 const MAGNET_DEPTH_BOUNDS = { (millimeter) : [1, 3, 5] } as LengthBoundSpec;
 const SCREW_DIAMETER_BOUNDS = { (millimeter) : [2, 3, 9.5] } as LengthBoundSpec;
-const SCREW_DEPTH_BOUNDS = { (millimeter) : [2, 4.75, 5] } as LengthBoundSpec;
+const SCREW_DEPTH_BOUNDS = { (millimeter) : [2, 4.75, 6] } as LengthBoundSpec; // leaves at least 1 mm of floor
 
 // ---------- Options ----------
 
@@ -68,6 +68,18 @@ export enum BinStyle
     LIGHT,
     annotation { "Name" : "Solid" }
     SOLID
+}
+
+export enum ScrewSize
+{
+    annotation { "Name" : "M3" }
+    M3,
+    annotation { "Name" : "M4" }
+    M4,
+    annotation { "Name" : "M5" }
+    M5,
+    annotation { "Name" : "Custom" }
+    CUSTOM
 }
 
 export enum CompartmentSizing
@@ -177,8 +189,14 @@ export const gridfinityBinMk2 = defineFeature(function(context is Context, id is
             {
                 annotation { "Group Name" : "Screw holes", "Collapsed By Default" : false, "Driving Parameter" : "hasScrews" }
                 {
-                    annotation { "Name" : "Screw hole diameter", "UIHint" : [UIHint.REMEMBER_PREVIOUS_VALUE] }
-                    isLength(definition.screwDiameter, SCREW_DIAMETER_BOUNDS);
+                    annotation { "Name" : "Screw size", "Description" : "M3 to M5 holes are slightly undersized so the screw cuts its own thread. Use Custom for heat-set inserts.", "UIHint" : [UIHint.REMEMBER_PREVIOUS_VALUE] }
+                    definition.screwSize is ScrewSize;
+
+                    if (definition.screwSize == ScrewSize.CUSTOM)
+                    {
+                        annotation { "Name" : "Screw hole diameter", "UIHint" : [UIHint.REMEMBER_PREVIOUS_VALUE] }
+                        isLength(definition.screwDiameter, SCREW_DIAMETER_BOUNDS);
+                    }
 
                     annotation { "Name" : "Screw hole depth", "UIHint" : [UIHint.REMEMBER_PREVIOUS_VALUE] }
                     isLength(definition.screwDepth, SCREW_DEPTH_BOUNDS);
@@ -610,6 +628,25 @@ function cutInteriorFeatures(context is Context, id is Id, spec is map, cavity i
     }
 }
 
+// Pilot holes that a machine screw can cut its own thread into. They allow for printed holes
+// usually coming out a little smaller than modeled.
+function screwHoleDiameter(definition is map) returns ValueWithUnits
+{
+    if (definition.screwSize == ScrewSize.M3)
+    {
+        return 2.8 * millimeter;
+    }
+    if (definition.screwSize == ScrewSize.M4)
+    {
+        return 3.7 * millimeter;
+    }
+    if (definition.screwSize == ScrewSize.M5)
+    {
+        return 4.6 * millimeter;
+    }
+    return definition.screwDiameter;
+}
+
 function cutHoles(context is Context, id is Id, definition is map, spec is map, bin is Query)
 {
     if (spec.isLight)
@@ -624,7 +661,7 @@ function cutHoles(context is Context, id is Id, definition is map, spec is map, 
     }
     if (definition.hasScrews)
     {
-        tools = append(tools, createPins(context, id + "screws", spec, definition.screwDiameter / 2, definition.screwDepth));
+        tools = append(tools, createPins(context, id + "screws", spec, screwHoleDiameter(definition) / 2, definition.screwDepth));
     }
     if (size(tools) > 0)
     {
