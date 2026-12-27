@@ -57,9 +57,9 @@ def build(ops):
                 else:
                     ws.append(Wire.assembleEdges([Edge.makeCircle(e["radius"], w(e["center"]), V(*p["n"]))]))
             if es:
-                a = Wire.assembleEdges(es)
-                assert a.IsClosed(), "open " + i
-                ws.append(a)
+                for a in Wire.combine(es, 1e-6):
+                    assert a.IsClosed(), "open " + i
+                    ws.append(a)
             SK[i] = ws
             continue
         d = o["d"]
@@ -70,17 +70,19 @@ def build(ops):
                 B.append([i, Solid.extrudeLinear(w0, [], v)])
         elif k in ("opChamfer", "opFillet"):
             c = d["entities"]
-            (b,) = [b for b in B if b[0] == c["id"]]
-            bb = b[1].BoundingBox()
-            z = bb.zmin if c["c"] == "START" else bb.zmax
-            es = [
-                e
-                for e in b[1].Edges()
-                if abs(e.BoundingBox().zmin - z) < 1e-5 and abs(e.BoundingBox().zmax - z) < 1e-5
-            ]
-            assert len(es) == 8
-            b[1] = b[1].chamfer(d["width"], None, es) if k == "opChamfer" else b[1].fillet(d["radius"], es)
-            assert b[1].isValid(), "chamfer " + i
+            found = [b for b in B if b[0] == c["id"]]
+            assert found, "nothing to round " + i
+            for b in found:
+                bb = b[1].BoundingBox()
+                z = bb.zmin if c["c"] == "START" else bb.zmax
+                es = [
+                    e
+                    for e in b[1].Edges()
+                    if abs(e.BoundingBox().zmin - z) < 1e-5 and abs(e.BoundingBox().zmax - z) < 1e-5
+                ]
+                assert len(es) == 8, f"{len(es)} edges {i}"
+                b[1] = b[1].chamfer(d["width"], None, es) if k == "opChamfer" else b[1].fillet(d["radius"], es)
+                assert b[1].isValid(), "chamfer " + i
         elif k == "opBoolean":
             T = ev(d["tools"])
             assert T, "no tools " + i
@@ -141,14 +143,14 @@ def one(c):
 
     plain = not n.startswith("FULL")
     if d["style"] != "SOLID" and H > 7.1:
-        y = -10 if n.startswith("label25") else 5.3 if not plain else 3.1
+        y = -10 if n.startswith("label25") else 2.7 if n.endswith("both") else 5.3 if not plain else 3.1
         sup = max(1.9 - w, 0) if d["hasLip"] else 0
         z = 7 + (H - 7 - sup) * 0.9  # above the floor fillet, below the lip support
         if H - 7 - sup > 0.25:
             want((-20.75 + w - 0.03, y, z), True, "wall thin")
             want((-20.75 + w + 0.03, y, z), False, "wall thick")
     if d["style"] == "CLASSIC" and H >= 10.5 and not n.startswith("label25"):
-        f = d["floorFillet"]
+        f = d["insideFillet"]
         edges = [-20.75 + w] + ([21 + d["dividerThickness"] / 2] if n.startswith("FULL") else [])
         for x in edges:
             if f:
@@ -156,6 +158,16 @@ def one(c):
                 want((x + 0.5 * f, 8.3, 7 + 0.5 * f), False, "fillet too big")
             else:
                 want((x + 0.05, 8.3, 7.05), False, "fillet not off")
+    if n in ("fillet-default", "fillet-off", "fillet-2"):
+        # Vertical corners: where dividers cross, and where a divider meets the outer wall
+        f, t = 1.2 * d["insideFillet"], d["dividerThickness"] / 2
+        for sx in (-1, 1):
+            for x, y, sy in ((sx * t, t, 1), (sx * t, -t, -1), (sx * t, 20.75 - w, -1), (sx * t, w - 20.75, 1)):
+                if f:
+                    want((x + sx * 0.2 * f, y + sy * 0.2 * f, 14), True, "corner missing")
+                    want((x + sx * 0.4 * f, y + sy * 0.4 * f, 14), False, "corner too big")
+                else:
+                    want((x + sx * 0.05, y + sy * 0.05, 14), False, "corner not off")
     if d["style"] == "LIGHT":
         want((5.3, 3.3, w - 0.03), True, "floor thin")
         want((5.3, 3.3, w + 0.03), False, "floor thick")
@@ -163,7 +175,7 @@ def one(c):
         want((3.3, 2.2, 6.97), True, "floor")
     if d["style"] == "CLASSIC" and H > 7.1:
         want(
-            (1.93 if n.endswith("narrow") else 3.3 if not d["hasScoop"] else 5.3, -10 if n.startswith("label25") else 6.1, 7.03),
+            (2.71, 5.42, 7.03) if n.endswith("both") else (1.93 if n.endswith("narrow") else 3.3 if not d["hasScoop"] else 5.3, -10 if n.startswith("label25") else 6.1, 7.03),
             False,
             "floor high",
         )

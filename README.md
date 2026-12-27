@@ -23,7 +23,7 @@ It makes bins only. Use any standard Gridfinity base generator for the baseplate
 | Width and length | 1 cell | 1 to 42 cells of 42 mm |
 | Height | 3U | 1U to 100U, rounded to 2 decimal places; 1U is 7 mm |
 | Wall thickness | 1.2 mm | 0.8 to 4 mm; also sets the floor of Light bins |
-| Floor fillet | 0.6 mm | Classic only, along walls and dividers; 0 to 2 mm, reduced where it does not fit |
+| Inside fillet | 0.6 mm | Classic only, where the floor, walls and dividers meet; 0 to 2 mm, reduced where it does not fit |
 | Divider thickness | 0.8 mm | 0.4 to 4 mm |
 | Stacking lip | On | Adds 4.4 mm to the height |
 | Label shelf | Off | 3 to 25 mm deep, at the back or in every row |

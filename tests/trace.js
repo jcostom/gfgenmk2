@@ -47,7 +47,7 @@ s = s
   .replace(/\{ \((unitless|millimeter)\) :/g, "{ $1 :");
 s = s
   .replace(/\) returns \w+/g, ")")
-  .replace(/(\w+) is (Context|Id|map|array|number|string|boolean|Query|Vector|ValueWithUnits)\b/g, "$1");
+  .replace(/(\w+) is (Context|Id|map|array|number|string|boolean|Query|Vector|ValueWithUnits|Sketch)\b/g, "$1");
 s = s
   .replace(/for \(var (\w+) in /g, "for (var $1 of ")
   .replace(/~/g, "+")
@@ -118,7 +118,7 @@ const base = {
   heightUnits: 3,
   wallThickness: 1.8,
   dividerThickness: 0.8,
-  floorFillet: 0.6,
+  insideFillet: 0.6,
   offsetX: 0,
   offsetY: 0,
   offsetZ: 0,
@@ -215,12 +215,15 @@ for (const wallThickness of [1.2, 1.8])
         divideX,
         expectNote: "too shallow",
       });
-add("fillet-off", { floorFillet: 0, divideX: true, divideY: true });
-add("fillet-2", { floorFillet: 2, divideX: true, divideY: true });
-add("fillet-2-wall4", { floorFillet: 2, wallThickness: 4, cellsX: 2 });
-add("fillet-2-shallow", { floorFillet: 2, heightUnits: 1.3 });
-add("fillet-2-narrow", { floorFillet: 2, divideX: true, countX: 10 });
-add("fillet-scoops", { floorFillet: 2, cellsY: 2, hasScoop: true, scoopEveryRow: true, divideX: true, divideY: true });
+add("fillet-default", { divideX: true, divideY: true });
+add("fillet-off", { insideFillet: 0, divideX: true, divideY: true });
+add("fillet-2", { insideFillet: 2, divideX: true, divideY: true });
+add("fillet-2-wall4", { insideFillet: 2, wallThickness: 4, cellsX: 2 });
+add("fillet-2-shallow", { insideFillet: 2, heightUnits: 1.3 });
+add("fillet-2-narrow", { insideFillet: 2, divideX: true, countX: 10 });
+add("fillet-2-narrow-both", { insideFillet: 2, wallThickness: 0.8, divideX: true, countX: 15, divideY: true, countY: 15 });
+add("fillet-uneven", { cellsX: 2, wallThickness: 0.8, divideX: true, countX: 3, divideY: true, sizesX: [{ sizingX: "FIXED", lengthX: 1.2 }] });
+add("fillet-scoops", { insideFillet: 2, cellsY: 2, hasScoop: true, scoopEveryRow: true, divideX: true, divideY: true });
 add("label25-short", { heightUnits: 1.5, hasLabel: true, labelDepth: 25 });
 add("custom-sizes", {
   cellsX: 3,

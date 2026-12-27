@@ -38,12 +38,13 @@ const HOLE_INSET = 13;      // magnet and screw holes, from the center of the ce
 const MAX_SCOOP_RADIUS = 21;
 const MIN_FEATURE = 1;      // smallest compartment, label shelf or scoop worth creating
 const MIN_POCKET_DEPTH = 0.1; // shallower bins stay solid above the floor
+const CORNER_RATIO = 1.2;   // compartment corners are this much rounder than the inside fillet, so the floor fillet can follow them
 const HEIGHT_DECIMALS = 2;  // heights are rounded to 0.01 units (0.07 mm), finer than a printed layer
 
 const HEIGHT_BOUNDS = { (unitless) : [1, 3, 100] } as RealBoundSpec;
 const WALL_BOUNDS = { (millimeter) : [0.8, 1.2, 4] } as LengthBoundSpec;
 const DIVIDER_BOUNDS = { (millimeter) : [0.4, 0.8, 4] } as LengthBoundSpec;
-const FLOOR_FILLET_BOUNDS = { (millimeter) : [0, 0.6, 2] } as LengthBoundSpec;
+const INSIDE_FILLET_BOUNDS = { (millimeter) : [0, 0.6, 2] } as LengthBoundSpec;
 const CELL_COUNT_BOUNDS = { (unitless) : [1, 1, 42] } as IntegerBoundSpec;
 const HALF_CELL_OFFSET_BOUNDS = { (unitless) : [-100, 0, 100] } as IntegerBoundSpec;
 const HEIGHT_OFFSET_BOUNDS = { (unitless) : [-100, 0, 100] } as RealBoundSpec;
@@ -125,8 +126,8 @@ export const gridfinityBinMk2 = defineFeature(function(context is Context, id is
 
             if (definition.style == BinStyle.CLASSIC)
             {
-                annotation { "Name" : "Floor fillet", "Description" : "Rounds the joint between the floor and the walls and dividers to strengthen it. 0 turns it off.", "UIHint" : [UIHint.REMEMBER_PREVIOUS_VALUE] }
-                isLength(definition.floorFillet, FLOOR_FILLET_BOUNDS);
+                annotation { "Name" : "Inside fillet", "Description" : "Rounds the joints between the floor, walls and dividers to strengthen them. 0 turns it off.", "UIHint" : [UIHint.REMEMBER_PREVIOUS_VALUE] }
+                isLength(definition.insideFillet, INSIDE_FILLET_BOUNDS);
             }
         }
 
@@ -356,7 +357,7 @@ function planBin(definition is map) returns map
     var columns = [];
     var labels = [];
     var scoops = [];
-    var floorFillet = 0;
+    var insideFillet = 0;
 
     if (!isSolid && top - UNIT_HEIGHT > MIN_POCKET_DEPTH)
     {
@@ -374,14 +375,14 @@ function planBin(definition is map) returns map
         if (definition.style == BinStyle.CLASSIC)
         {
             // Keep the fillet below the lip support and leave some flat floor in every compartment
-            floorFillet = min(definition.floorFillet / millimeter, 0.8 * (depth - lipSupport));
+            insideFillet = min(definition.insideFillet / millimeter, 0.8 * (depth - lipSupport));
             for (var compartment in concatenateArrays([columns, rows]))
             {
-                floorFillet = min(floorFillet, 0.4 * (compartment.end - compartment.start));
+                insideFillet = min(insideFillet, 0.4 * (compartment.end - compartment.start));
             }
-            if (floorFillet < 0.1)
+            if (insideFillet < 0.1)
             {
-                floorFillet = 0;
+                insideFillet = 0;
             }
         }
 
@@ -442,7 +443,7 @@ function planBin(definition is map) returns map
             "wall" : wall,
             "divider" : divider,
             "floorZ" : floorZ,
-            "floorFillet" : floorFillet,
+            "insideFillet" : insideFillet,
             "isSolid" : isSolid,
             "isLight" : isLight,
             "hasLip" : definition.hasLip,
@@ -558,13 +559,14 @@ function createCavity(context is Context, id is Id, spec is map) returns array
     {
         const pocketTop = lipSupport > 0 ? spec.top : spec.top + 1;
         const pocketId = id + "pocket";
-        parts = append(parts, createBlock(context, pocketId, spec.bounds, wall, max(CORNER_RADIUS - wall, spec.floorFillet + 0.5),
+        parts = append(parts, createBlock(context, pocketId, spec.bounds, wall, pocketRadius(spec),
                     spec.floorZ, pocketTop, 0, lipSupport));
-        if (spec.floorFillet > 0)
+        // In a divided bin the compartments bring their own fillets, see createDividers
+        if (spec.insideFillet > 0 && !isDivided(spec))
         {
-            opFillet(context, id + "floorFillet", {
+            opFillet(context, id + "insideFillet", {
                         "entities" : qCapEntity(pocketId + "extrude", CapType.START, EntityType.EDGE),
-                        "radius" : spec.floorFillet * millimeter,
+                        "radius" : spec.insideFillet * millimeter,
                         "tangentPropagation" : true
                     });
         }
@@ -572,8 +574,8 @@ function createCavity(context is Context, id is Id, spec is map) returns array
 
     if (spec.hasLip)
     {
-        // The band reaches down into the pocket if it is the narrower of the two, but not into the floor fillet
-        const bandStart = !spec.isSolid && lipSupport > 0 && depth > MIN_POCKET_DEPTH ? spec.floorZ + spec.floorFillet : spec.top;
+        // The band reaches down into the pocket if it is the narrower of the two, but not into the fillet
+        const bandStart = !spec.isSolid && lipSupport > 0 && depth > MIN_POCKET_DEPTH ? spec.floorZ + spec.insideFillet : spec.top;
         const bandTop = spec.top + LIP_BAND_HEIGHT;
         parts = append(parts, createBlock(context, id + "lipBand", spec.bounds, LIP_INSET, CORNER_RADIUS - LIP_INSET,
                     bandStart, bandTop + 0.5, 0, 0));
@@ -614,15 +616,9 @@ function cutInteriorFeatures(context is Context, id is Id, spec is map, cavity i
     const overlap = min(spec.wall, spec.divider) / 2; // how far shelves and scoops reach into the wall or divider behind them
     var tools = [];
 
-    for (var i = 1; i < size(spec.columns); i += 1)
+    if (isDivided(spec))
     {
-        tools = append(tools, createDivider(context, id + ("dividerX" ~ i), spec, true,
-                    spec.columns[i - 1].end, spec.columns[i].start));
-    }
-    for (var i = 1; i < size(spec.rows); i += 1)
-    {
-        tools = append(tools, createDivider(context, id + ("dividerY" ~ i), spec, false,
-                    spec.rows[i - 1].end, spec.rows[i].start));
+        tools = append(tools, createDividers(context, id + "dividers", spec));
     }
 
     for (var i = 0; i < size(spec.labels); i += 1)
@@ -660,43 +656,78 @@ function cutInteriorFeatures(context is Context, id is Id, spec is map, cavity i
     }
 }
 
-// A divider across the whole bin, between two X positions (acrossWidth) or two Y positions.
-// With a floor fillet, the foot of the divider flares out to meet the floor.
-function createDivider(context is Context, id is Id, spec is map, acrossWidth is boolean, near is number, far is number) returns Query
+function isDivided(spec is map) returns boolean
+{
+    return size(spec.columns) > 1 || size(spec.rows) > 1;
+}
+
+// All dividers, reaching past the outer walls and below the floor
+function createDividers(context is Context, id is Id, spec is map) returns Query
 {
     const bounds = spec.bounds;
-    const radius = spec.floorFillet;
-    if (radius == 0)
+    const columns = spec.columns;
+    const rows = spec.rows;
+
+    if (spec.insideFillet == 0)
     {
-        return acrossWidth
-            ? createBox(context, id, near, bounds.y0 - 1, far, bounds.y1 + 1, -1, spec.top)
-            : createBox(context, id, bounds.x0 - 1, near, bounds.x1 + 1, far, -1, spec.top);
+        var dividers = [];
+        for (var i = 1; i < size(columns); i += 1)
+        {
+            dividers = append(dividers, createBox(context, id + ("x" ~ i),
+                        columns[i - 1].end, bounds.y0 - 1, columns[i].start, bounds.y1 + 1, -1, spec.top));
+        }
+        for (var i = 1; i < size(rows); i += 1)
+        {
+            dividers = append(dividers, createBox(context, id + ("y" ~ i),
+                        bounds.x0 - 1, rows[i - 1].end, bounds.x1 + 1, rows[i].start, -1, spec.top));
+        }
+        return qUnion(dividers);
     }
 
-    // The sketch is upright, with its vertical axis along Z
-    const origin = acrossWidth ? vector(0, bounds.y1 + 1, 0) : vector(bounds.x0 - 1, 0, 0);
-    const normal = acrossWidth ? vector(0, -1, 0) : vector(1, 0, 0);
-    const sideways = acrossWidth ? vector(1, 0, 0) : vector(0, 1, 0);
-    const distance = acrossWidth ? bounds.y1 - bounds.y0 + 2 : bounds.x1 - bounds.x0 + 2;
+    // With fillets, start from a slab and take out every compartment, already rounded. What is
+    // left between the compartments are the dividers.
+    const slab = createBox(context, id + "slab", bounds.x0 - 1, bounds.y0 - 1, bounds.x1 + 1, bounds.y1 + 1, spec.floorZ - 1, spec.top);
 
-    const floorZ = spec.floorZ;
-    const middle = radius * (1 - sqrt(0.5)); // from the sharp corner to the middle of the arc
+    const corner = CORNER_RATIO * spec.insideFillet;
+    const lastColumn = size(columns) - 1;
+    const lastRow = size(rows) - 1;
     const sketchId = id + "sketch";
-    const sketch = newSketchOnPlane(context, sketchId, {
-                "sketchPlane" : plane(vector(origin[0] * millimeter, origin[1] * millimeter, origin[2] * millimeter), normal, sideways)
-            });
-    skLineSegment(sketch, "top", { "start" : point2(near, spec.top), "end" : point2(far, spec.top) });
-    skLineSegment(sketch, "farSide", { "start" : point2(far, spec.top), "end" : point2(far, floorZ + radius) });
-    skArc(sketch, "farFillet", { "start" : point2(far, floorZ + radius), "mid" : point2(far + middle, floorZ + middle), "end" : point2(far + radius, floorZ) });
-    skLineSegment(sketch, "farFoot", { "start" : point2(far + radius, floorZ), "end" : point2(far + radius, floorZ - 1) });
-    skLineSegment(sketch, "bottom", { "start" : point2(far + radius, floorZ - 1), "end" : point2(near - radius, floorZ - 1) });
-    skLineSegment(sketch, "nearFoot", { "start" : point2(near - radius, floorZ - 1), "end" : point2(near - radius, floorZ) });
-    skArc(sketch, "nearFillet", { "start" : point2(near - radius, floorZ), "mid" : point2(near - middle, floorZ + middle), "end" : point2(near, floorZ + radius) });
-    skLineSegment(sketch, "nearSide", { "start" : point2(near, floorZ + radius), "end" : point2(near, spec.top) });
+    const sketch = newSketchOnPlane(context, sketchId, { "sketchPlane" : horizontalPlane(spec.floorZ) });
+    for (var i = 0; i <= lastColumn; i += 1)
+    {
+        for (var j = 0; j <= lastRow; j += 1)
+        {
+            const column = columns[i];
+            const row = rows[j];
+            // Corners of the bin follow the outer wall, as far as the compartment has room for it
+            const room = 0.99 * min(column.end - column.start, row.end - row.start) - corner;
+            const outer = min(pocketRadius(spec), room);
+            sketchOutline(sketch, "compartment_" ~ i ~ "_" ~ j ~ "_", column.start, row.start, column.end, row.end, {
+                        "frontLeft" : i == 0 && j == 0 ? outer : corner,
+                        "frontRight" : i == lastColumn && j == 0 ? outer : corner,
+                        "backRight" : i == lastColumn && j == lastRow ? outer : corner,
+                        "backLeft" : i == 0 && j == lastRow ? outer : corner
+                    });
+        }
+    }
     skSolve(sketch);
-    const body = extrudeSketch(context, id + "extrude", sketchId, normal, distance);
+
+    const extrudeId = id + "extrude";
+    const compartments = extrudeSketch(context, extrudeId, sketchId, vector(0, 0, 1), spec.top + 1 - spec.floorZ);
+    opFillet(context, id + "fillet", {
+                "entities" : qCapEntity(extrudeId, CapType.START, EntityType.EDGE),
+                "radius" : spec.insideFillet * millimeter,
+                "tangentPropagation" : true
+            });
     deleteSketch(context, id + "cleanUp", sketchId);
-    return body;
+    subtractBodies(context, id + "cut", slab, compartments);
+    return slab;
+}
+
+// Corner radius of the space inside the outer walls, always larger than the fillet along the floor
+function pocketRadius(spec is map) returns number
+{
+    return max(CORNER_RADIUS - spec.wall, spec.insideFillet + 0.5);
 }
 
 // Pilot holes that a machine screw can cut its own thread into. They allow for printed holes
@@ -770,6 +801,25 @@ function extrudeSketch(context is Context, id is Id, sketchId is Id, direction i
     return qCreatedBy(id, EntityType.BODY);
 }
 
+// Draws a rectangle with rounded corners, each with its own radius
+function sketchOutline(sketch is Sketch, prefix is string, x0 is number, y0 is number, x1 is number, y1 is number, radii is map)
+{
+    const frontLeft = radii.frontLeft;
+    const frontRight = radii.frontRight;
+    const backRight = radii.backRight;
+    const backLeft = radii.backLeft;
+    const near = 1 - sqrt(0.5); // times the radius: from the square corner to the middle of the arc
+
+    skLineSegment(sketch, prefix ~ "front", { "start" : point2(x0 + frontLeft, y0), "end" : point2(x1 - frontRight, y0) });
+    skArc(sketch, prefix ~ "frontRightCorner", { "start" : point2(x1 - frontRight, y0), "mid" : point2(x1 - near * frontRight, y0 + near * frontRight), "end" : point2(x1, y0 + frontRight) });
+    skLineSegment(sketch, prefix ~ "right", { "start" : point2(x1, y0 + frontRight), "end" : point2(x1, y1 - backRight) });
+    skArc(sketch, prefix ~ "backRightCorner", { "start" : point2(x1, y1 - backRight), "mid" : point2(x1 - near * backRight, y1 - near * backRight), "end" : point2(x1 - backRight, y1) });
+    skLineSegment(sketch, prefix ~ "back", { "start" : point2(x1 - backRight, y1), "end" : point2(x0 + backLeft, y1) });
+    skArc(sketch, prefix ~ "backLeftCorner", { "start" : point2(x0 + backLeft, y1), "mid" : point2(x0 + near * backLeft, y1 - near * backLeft), "end" : point2(x0, y1 - backLeft) });
+    skLineSegment(sketch, prefix ~ "left", { "start" : point2(x0, y1 - backLeft), "end" : point2(x0, y0 + frontLeft) });
+    skArc(sketch, prefix ~ "frontLeftCorner", { "start" : point2(x0, y0 + frontLeft), "mid" : point2(x0 + near * frontLeft, y0 + near * frontLeft), "end" : point2(x0 + frontLeft, y0) });
+}
+
 // A vertical block with rounded corners. The outline is the box shrunk by the inset on every side.
 // The bottom and top edges can have 45 degree chamfers.
 function createBlock(context is Context, id is Id, bounds is map, inset is number, radius is number, z0 is number, z1 is number,
@@ -779,18 +829,10 @@ function createBlock(context is Context, id is Id, bounds is map, inset is numbe
     const y0 = bounds.y0 + inset;
     const x1 = bounds.x1 - inset;
     const y1 = bounds.y1 - inset;
-    const near = radius * (1 - sqrt(0.5)); // from the square corner to the middle of the arc
 
     const sketchId = id + "sketch";
     const sketch = newSketchOnPlane(context, sketchId, { "sketchPlane" : horizontalPlane(z0) });
-    skLineSegment(sketch, "front", { "start" : point2(x0 + radius, y0), "end" : point2(x1 - radius, y0) });
-    skArc(sketch, "frontRight", { "start" : point2(x1 - radius, y0), "mid" : point2(x1 - near, y0 + near), "end" : point2(x1, y0 + radius) });
-    skLineSegment(sketch, "right", { "start" : point2(x1, y0 + radius), "end" : point2(x1, y1 - radius) });
-    skArc(sketch, "backRight", { "start" : point2(x1, y1 - radius), "mid" : point2(x1 - near, y1 - near), "end" : point2(x1 - radius, y1) });
-    skLineSegment(sketch, "back", { "start" : point2(x1 - radius, y1), "end" : point2(x0 + radius, y1) });
-    skArc(sketch, "backLeft", { "start" : point2(x0 + radius, y1), "mid" : point2(x0 + near, y1 - near), "end" : point2(x0, y1 - radius) });
-    skLineSegment(sketch, "left", { "start" : point2(x0, y1 - radius), "end" : point2(x0, y0 + radius) });
-    skArc(sketch, "frontLeft", { "start" : point2(x0, y0 + radius), "mid" : point2(x0 + near, y0 + near), "end" : point2(x0 + radius, y0) });
+    sketchOutline(sketch, "", x0, y0, x1, y1, { "frontLeft" : radius, "frontRight" : radius, "backRight" : radius, "backLeft" : radius });
     skSolve(sketch);
 
     const extrudeId = id + "extrude";
