@@ -1,0 +1,59 @@
+# Gridfinity Bin Mk2
+
+An Onshape custom feature that generates [Gridfinity](https://gridfinity.xyz) bins, with fractional
+heights and adjustable wall thickness. A 3.5U bin is as easy as a 3U one.
+
+It makes bins only. Use any standard Gridfinity base generator for the baseplates.
+
+## Install
+
+1. In an Onshape document, create a Feature Studio.
+2. Replace its contents with [gridfinity-bin-mk2.fs](gridfinity-bin-mk2.fs) and commit.
+3. Add **Gridfinity Bin Mk2** to your toolbar as a custom feature.
+
+## Options
+
+| Option | Default | Range |
+| --- | --- | --- |
+| Style | Classic | Classic, Light (hollow feet) or Solid |
+| Width and length | 1 cell | 1 to 42 cells of 42 mm |
+| Height | 3U | 1U to 100U, fractions allowed; 1U is 7 mm |
+| Wall thickness | 1.2 mm | 0.8 to 4 mm; also sets the floor of Light bins |
+| Divider thickness | 0.8 mm | 0.4 to 4 mm |
+| Stacking lip | On | Adds 4.4 mm to the height |
+| Label shelf | Off | 3 to 25 mm deep, at the back or in every row |
+| Scoop | Off | Classic only, at the front or in every row |
+| Magnet and screw holes | Off | Classic and Solid, with adjustable radius and depth |
+| Compartments | Off | 2 to 50 in each direction, equal or custom sizes |
+| Position | 0 | Half cells in X and Y, height units in Z |
+
+Custom compartment sizes can be a length, a percentage of the bin, or a percentage of the space
+left. Compartments you don't list share the remaining space equally.
+
+Onshape remembers the last values you used, so the dialog may open with those instead of the defaults.
+
+Scoops and label shelves shrink to fit short bins. If there is no room for one, the feature leaves
+it out and says so.
+
+## Tests
+
+The tests run the feature outside Onshape and rebuild the result with
+[CadQuery](https://github.com/CadQuery/cadquery) to measure it. They need Node.js and a Python
+version that CadQuery supports, such as 3.12.
+
+```sh
+python3.12 -m venv .venv
+.venv/bin/pip install -r tests/requirements.txt
+.venv/bin/python tests/run.py          # all cases, about a minute
+.venv/bin/python tests/run.py LIGHT    # only cases with LIGHT in the name
+```
+
+They check geometry, not FeatureScript syntax, so also commit the code in Onshape after a change.
+
+## Credits
+
+Gridfinity was created by [Zack Freedman](https://www.youtube.com/@ZackFreedman).
+
+## License
+
+[MIT](LICENSE)

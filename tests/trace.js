@@ -1,0 +1,241 @@
+// Runs the feature body of gridfinity-bin-mk2.fs outside Onshape.
+//
+// The FeatureScript is rewritten to JavaScript with a few regular expressions, then executed with
+// stand-ins for the standard library that record every operation. For each test case the recorded
+// operations are printed as JSON for run.py, which rebuilds them in a real geometry kernel.
+// The rewrite only covers the syntax this feature uses. It does not check FeatureScript syntax.
+
+const fs = require("fs");
+let s = fs.readFileSync(process.argv[2], "utf8");
+function strip(s, re) {
+  let m;
+  while ((m = re.exec(s))) {
+    let i = s.indexOf("{", m.index),
+      d = 0,
+      j = i,
+      q = false;
+    for (; ; j++) {
+      const c = s[j];
+      if (c == '"') q = !q;
+      if (q) continue;
+      if (c == "{") d++;
+      if (c == "}" && --d == 0) break;
+    }
+    s = s.slice(0, m.index) + s.slice(j + 1);
+  }
+  return s;
+}
+s = s
+  .replace(/^\s*\/\/.*$/gm, "")
+  .replace(/;\s*\/\/.*$/gm, ";")
+  .replace(/^FeatureScript.*$/m, "")
+  .replace(/^import.*$/gm, "");
+s = strip(s, /annotation\s*\{/);
+s = strip(s, /precondition\s*\{/);
+s = s.replace(
+  /export enum (\w+)\s*\{([^}]*)\}/g,
+  (m, n, b) =>
+    `const ${n}={${b
+      .split(",")
+      .map((x) => x.trim())
+      .filter(Boolean)
+      .map((x) => `${x}:"${x}"`)}};`,
+);
+s = s
+  .replace(/export const/g, "const")
+  .replace(/ as \w+BoundSpec/g, "")
+  .replace(/\{ \((unitless|millimeter)\) :/g, "{ $1 :");
+s = s
+  .replace(/\) returns \w+/g, ")")
+  .replace(/(\w+) is (Context|Id|map|array|number|string|Query|Vector|ValueWithUnits)\b/g, "$1");
+s = s
+  .replace(/for \(var (\w+) in /g, "for (var $1 of ")
+  .replace(/~/g, "+")
+  .replace(/\b(id|sketchId|extrudeId) \+ (\(?)"/g, '$1 + $2"/');
+s = s.replace(/throw regenError/g, "throw regenError").replace(/ == undefined/g, " === undefined");
+let ops = [];
+const q = (k, o) => ({ q: k, ...o });
+const env = {
+  millimeter: 1,
+  size: (a) => a.length,
+  append: (a, v) => [...a, v],
+  concatenateArrays: (a) => a.flat(),
+  min: Math.min,
+  max: Math.max,
+  sqrt: Math.sqrt,
+  roundToPrecision: (v, p) => +v.toFixed(p),
+  vector: (...a) => a,
+  plane: (o, n, x) => ({ o, n, x }),
+  transform: (v) => v,
+  qUnion: (a) => q("union", { a }),
+  qNothing: () => q("union", { a: [] }),
+  qCreatedBy: (id, t) => q("by", { id, t }),
+  qSketchRegion: (id) => q("region", { id }),
+  qCapEntity: (id, c, t) => q("cap", { id, c }),
+  EntityType: { BODY: "BODY", EDGE: "EDGE" },
+  CapType: { START: "START", END: "END" },
+  BoundingType: { BLIND: "BLIND" },
+  ChamferType: { EQUAL_OFFSETS: "E" },
+  BooleanOperationType: { UNION: "UNION", SUBTRACTION: "SUBTRACTION" },
+  PropertyType: { NAME: "NAME" },
+  regenError: (m, p) => new Error("REGEN:" + m + JSON.stringify(p)),
+  defineFeature: (f) => f,
+  newSketchOnPlane: (c, id, d) => {
+    const k = { op: "sketch", id, plane: d.sketchPlane, e: [] };
+    return k;
+  },
+  skLineSegment: (k, n, d) => k.e.push({ t: "line", n, ...d }),
+  skArc: (k, n, d) => k.e.push({ t: "arc", n, ...d }),
+  skCircle: (k, n, d) => k.e.push({ t: "circle", n, ...d }),
+  skRectangle: (k, n, d) => {
+    const [a, b] = d.firstCorner,
+      [e, f] = d.secondCorner;
+    const P = [
+      [a, b],
+      [e, b],
+      [e, f],
+      [a, f],
+    ];
+    P.forEach((p, i) => k.e.push({ t: "line", n: n + i, start: p, end: P[(i + 1) % 4] }));
+  },
+  skSolve: (k) => {
+    if (new Set(k.e.map((x) => x.n)).size != k.e.length) throw Error("dup sketch id " + k.id);
+    ops.push(k);
+  },
+  setProperty: (c, d) => ops.push({ op: "name", v: d.value }),
+  setFeatureComputedParameter: () => {},
+  reportFeatureInfo: (c, i, m) => ops.push({ op: "info", m }),
+};
+for (const o of ["opExtrude", "opChamfer", "opBoolean", "opPattern", "opTransform", "opDeleteBodies"])
+  env[o] = (c, id, d) => ops.push({ op: o, id, d });
+const f = new Function(...Object.keys(env), '"use strict";' + s + ";return gridfinityBinMk2;")(
+  ...Object.values(env),
+);
+const base = {
+  style: "CLASSIC",
+  cellsX: 1,
+  cellsY: 1,
+  heightUnits: 3,
+  wallThickness: 1.8,
+  dividerThickness: 0.8,
+  offsetX: 0,
+  offsetY: 0,
+  offsetZ: 0,
+  hasLip: true,
+  hasScoop: false,
+  hasLabel: false,
+  labelDepth: 6,
+  labelDrop: 0,
+  hasMagnets: false,
+  magnetRadius: 3,
+  magnetDepth: 2,
+  hasScrews: false,
+  screwRadius: 1.5,
+  screwDepth: 4.75,
+  divideX: false,
+  countX: 2,
+  sizesX: [],
+  divideY: false,
+  countY: 2,
+  sizesY: [],
+  labelEveryRow: false,
+  scoopEveryRow: false,
+};
+const cases = [];
+const add = (n, o) => cases.push([n, { ...base, ...o }]);
+for (const style of ["CLASSIC", "LIGHT", "SOLID"])
+  for (const hasLip of [true, false])
+    for (const h of [1, 1.1, 1.5, 2, 3.5, 6.25])
+      for (const w of style == "SOLID" ? [1.8] : [0.8, 0.95, 1.2, 1.8, 1.9, 2.6, 4])
+        add(`${style}-${hasLip ? "lip" : "nolip"}-${h}U-w${w}`, {
+          style,
+          hasLip,
+          heightUnits: h,
+          wallThickness: w,
+          cellsX: w == 1.8 || w == 0.8 ? 2 : 1,
+        });
+const full = {
+  hasLabel: true,
+  hasScoop: true,
+  divideX: true,
+  divideY: true,
+  labelEveryRow: true,
+  scoopEveryRow: true,
+  cellsX: 2,
+  cellsY: 2,
+};
+for (const style of ["CLASSIC", "LIGHT"])
+  for (const hasLip of [true, false])
+    for (const h of [1, 1.5, 2, 3.5, 5])
+      for (const [w, t] of [
+        [0.8, 0.4],
+        [1.2, 0.8],
+        [1.2, 0.6],
+        [3, 0.4],
+        [0.8, 4],
+        [1.8, 1.8],
+      ])
+        add(`FULL-${style}-${hasLip ? "lip" : "nolip"}-${h}U-w${w}-d${t}`, {
+          ...full,
+          style,
+          hasLip,
+          heightUnits: h,
+          wallThickness: w,
+          dividerThickness: t,
+        });
+add("3x2-3.5-magnets-screws", { cellsX: 3, cellsY: 2, heightUnits: 3.5, hasMagnets: true, hasScrews: true });
+add("SOLID-magnets", {
+  style: "SOLID",
+  heightUnits: 2.5,
+  hasMagnets: true,
+  magnetRadius: 4.75,
+  magnetDepth: 5,
+});
+add("label25-short", { heightUnits: 1.5, hasLabel: true, labelDepth: 25 });
+add("custom-sizes", {
+  cellsX: 3,
+  cellsY: 2,
+  heightUnits: 3.5,
+  divideX: true,
+  countX: 4,
+  sizesX: [
+    { sizingX: "FIXED", lengthX: 20 },
+    { sizingX: "PERCENT_OF_REST", percentX: 50 },
+  ],
+  divideY: true,
+  countY: 2,
+  sizesY: [{ sizingY: "PERCENT_OF_BIN", percentY: 50 }],
+});
+add("stale-hidden", {
+  labelEveryRow: true,
+  scoopEveryRow: true,
+  hasLabel: true,
+  hasScoop: true,
+  sizesX: [
+    { sizingX: "FIXED", lengthX: 20 },
+    { sizingX: "FIXED", lengthX: 20 },
+  ],
+});
+add("moved", { heightUnits: 3.5, offsetX: 3, offsetY: -1, offsetZ: 3.5 });
+add("ERR-toobig", { divideX: true, sizesX: [{ sizingX: "FIXED", lengthX: 60 }] });
+add("ERR-toomany", {
+  divideX: true,
+  sizesX: [
+    { sizingX: "FIXED", lengthX: 6 },
+    { sizingX: "FIXED", lengthX: 6 },
+  ],
+});
+process.stdout.write(
+  JSON.stringify(
+    cases.map(([n, d]) => {
+      ops = [];
+      let err;
+      try {
+        f({}, "root", d);
+      } catch (e) {
+        err = e.message;
+      }
+      return { n, d, ops, err };
+    }),
+  ),
+);

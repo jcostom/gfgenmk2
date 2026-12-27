@@ -1,0 +1,24 @@
+# macOS
+.DS_Store
+._*
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*~
+
+# CAD and slicer exports
+*.stl
+*.step
+*.stp
+*.3mf
+*.gcode
+
+# Local secrets, such as Onshape API keys
+.env
+.env.*
+
+# Python
+.venv/
+__pycache__/
