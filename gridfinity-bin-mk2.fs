@@ -37,6 +37,8 @@ const LIP_BAND_HEIGHT = 2.5;
 const HOLE_INSET = 13;      // magnet and screw holes, from the center of the cell
 const MAX_SCOOP_RADIUS = 21;
 const MIN_FEATURE = 1;      // smallest compartment, label shelf or scoop worth creating
+const MIN_POCKET_DEPTH = 0.1; // shallower bins stay solid above the floor
+const HEIGHT_DECIMALS = 2;  // heights are rounded to 0.01 units (0.07 mm), finer than a printed layer
 
 const HEIGHT_BOUNDS = { (unitless) : [1, 3, 100] } as RealBoundSpec;
 const WALL_BOUNDS = { (millimeter) : [0.8, 1.2, 4] } as LengthBoundSpec;
@@ -99,7 +101,7 @@ export const gridfinityBinMk2 = defineFeature(function(context is Context, id is
             annotation { "Name" : "Length (cells)", "UIHint" : [UIHint.REMEMBER_PREVIOUS_VALUE] }
             isInteger(definition.cellsY, CELL_COUNT_BOUNDS);
 
-            annotation { "Name" : "Height (units)", "Description" : "One unit is 7 mm. Fractions such as 3.5 are allowed.", "UIHint" : [UIHint.REMEMBER_PREVIOUS_VALUE] }
+            annotation { "Name" : "Height (units)", "Description" : "One unit is 7 mm. Fractions such as 3.5 are allowed, rounded to 2 decimal places.", "UIHint" : [UIHint.REMEMBER_PREVIOUS_VALUE] }
             isReal(definition.heightUnits, HEIGHT_BOUNDS);
 
             if (definition.style != BinStyle.SOLID)
@@ -289,7 +291,7 @@ export const gridfinityBinMk2 = defineFeature(function(context is Context, id is
                     "transform" : transform(vector(
                                 definition.offsetX * CELL / 2 * millimeter,
                                 definition.offsetY * CELL / 2 * millimeter,
-                                definition.offsetZ * UNIT_HEIGHT * millimeter))
+                                roundToPrecision(definition.offsetZ, HEIGHT_DECIMALS) * UNIT_HEIGHT * millimeter))
                 });
 
         setProperty(context, { "entities" : bin, "propertyType" : PropertyType.NAME, "value" : binName });
@@ -305,7 +307,8 @@ export const gridfinityBinMk2 = defineFeature(function(context is Context, id is
 function planBin(definition is map) returns map
 {
     const halfCell = CELL / 2 - GAP;
-    const top = definition.heightUnits * UNIT_HEIGHT;
+    const heightUnits = roundToPrecision(definition.heightUnits, HEIGHT_DECIMALS);
+    const top = heightUnits * UNIT_HEIGHT;
     const isSolid = definition.style == BinStyle.SOLID;
     const isLight = definition.style == BinStyle.LIGHT;
     const wall = isSolid ? 0 : definition.wallThickness / millimeter;
@@ -329,7 +332,7 @@ function planBin(definition is map) returns map
     var labels = [];
     var scoops = [];
 
-    if (!isSolid && top > UNIT_HEIGHT)
+    if (!isSolid && top - UNIT_HEIGHT > MIN_POCKET_DEPTH)
     {
         columns = divideSpan(bounds.x0 + wall, bounds.x1 - wall, divider,
             definition.divideX ? definition.countX : 1,
@@ -383,13 +386,18 @@ function planBin(definition is map) returns map
     else if (!isSolid && (definition.divideX || definition.divideY || definition.hasLabel
                 || (definition.style == BinStyle.CLASSIC && definition.hasScoop)))
     {
-        notes = "Dividers, label shelves and scoops need a bin taller than 1 unit. ";
+        notes = "The bin is too shallow for dividers, label shelves and scoops. ";
+    }
+    else if (definition.style == BinStyle.CLASSIC && top > UNIT_HEIGHT)
+    {
+        notes = "The bin is too shallow for a pocket. ";
     }
 
     return {
             "bounds" : bounds,
             "cellsX" : definition.cellsX,
             "cellsY" : definition.cellsY,
+            "heightUnits" : heightUnits,
             "top" : top,
             "wall" : wall,
             "divider" : divider,
@@ -468,7 +476,7 @@ function divideSpan(spanStart is number, spanEnd is number, divider is number, c
 function binDescription(definition is map, spec is map) returns string
 {
     const style = spec.isSolid ? "Solid" : (spec.isLight ? "Light" : "Classic");
-    return style ~ " bin " ~ definition.cellsX ~ "x" ~ definition.cellsY ~ "x" ~ roundToPrecision(definition.heightUnits, 3) ~ "U"
+    return style ~ " bin " ~ definition.cellsX ~ "x" ~ definition.cellsY ~ "x" ~ spec.heightUnits ~ "U"
         ~ (spec.hasLip ? " stacking" : "")
         ~ (size(spec.labels) > 0 ? " labeled" : "")
         ~ (size(spec.scoops) > 0 ? " scooped" : "")
@@ -503,7 +511,7 @@ function createCavity(context is Context, id is Id, spec is map) returns array
     // Where the wall is thinner than the lip, the top of the pocket closes in at 45 degrees to
     // support the lip without an overhang.
     const lipSupport = spec.hasLip && LIP_INSET - wall > 0.02 ? LIP_INSET - wall : 0;
-    const hasPocket = !spec.isSolid && depth > lipSupport + 0.1;
+    const hasPocket = !spec.isSolid && depth > lipSupport + MIN_POCKET_DEPTH;
 
     if (hasPocket)
     {
@@ -515,7 +523,7 @@ function createCavity(context is Context, id is Id, spec is map) returns array
     if (spec.hasLip)
     {
         // The band reaches down into the pocket if it is the narrower of the two
-        const bandStart = !spec.isSolid && lipSupport > 0 ? spec.floorZ : spec.top;
+        const bandStart = !spec.isSolid && lipSupport > 0 && depth > MIN_POCKET_DEPTH ? spec.floorZ : spec.top;
         const bandTop = spec.top + LIP_BAND_HEIGHT;
         parts = append(parts, createBlock(context, id + "lipBand", spec.bounds, LIP_INSET, CORNER_RADIUS - LIP_INSET,
                     bandStart, bandTop + 0.5, 0, 0));

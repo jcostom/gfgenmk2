@@ -194,6 +194,19 @@ add("SOLID-magnets", {
   magnetDepth: 5,
 });
 add("SOLID-screws", { style: "SOLID", hasScrews: true, screwDiameter: 4, screwDepth: 5 });
+add("round-jenny", { heightUnits: 3.8675309, expectHeight: 3.87 });
+add("round-silly", { heightUnits: 3.000000000002, expectHeight: 3 });
+add("round-offset", { heightUnits: 3.5, offsetZ: 3.8675309, expectOffset: 3.87 });
+for (const wallThickness of [1.2, 1.8])
+  for (const hasLip of [true, false])
+    for (const divideX of [true, false])
+      add(`shallow-w${wallThickness}-${hasLip}-${divideX}`, {
+        heightUnits: 1.01,
+        wallThickness,
+        hasLip,
+        divideX,
+        expectNote: "too shallow",
+      });
 add("label25-short", { heightUnits: 1.5, hasLabel: true, labelDepth: 25 });
 add("custom-sizes", {
   cellsX: 3,

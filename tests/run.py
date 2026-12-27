@@ -121,12 +121,12 @@ def one(c):
         return n, [f"{len(B)} bodies"], 0, info
     s = B[0][1]
     b = s.BoundingBox()
-    H = 7 * d["heightUnits"]
+    H = 7 * d.get("expectHeight", d["heightUnits"])
     top = H + (4.4 if d["hasLip"] else 0)
     w = d["wallThickness"]
     if not s.isValid():
         E.append("invalid")
-    dx, dy, dz = d["offsetX"] * 21, d["offsetY"] * 21, d["offsetZ"] * 7
+    dx, dy, dz = d["offsetX"] * 21, d["offsetY"] * 21, d.get("expectOffset", d["offsetZ"]) * 7
     for g, x in zip(
         (b.xmin, b.ymin, b.zmin, b.xmax, b.ymax, b.zmax),
         (dx - 20.75, dy - 20.75, dz, dx + 42 * d["cellsX"] - 21.25, dy + 42 * d["cellsY"] - 21.25, dz + top),
@@ -140,7 +140,7 @@ def one(c):
             E.append(m + str([round(t, 2) for t in p]))
 
     plain = not n.startswith("FULL")
-    if d["style"] != "SOLID" and H > 7:
+    if d["style"] != "SOLID" and H > 7.1:
         z = 7 + (H - 7) * 0.3
         y = -10 if n.startswith("label25") else 5.3 if not plain else 1.1
         sup = max(1.9 - w, 0) if d["hasLip"] else 0
@@ -152,7 +152,7 @@ def one(c):
         want((5.3, 3.3, w + 0.03), False, "floor thick")
     elif not d["hasMagnets"] and not d["hasScoop"]:
         want((3.3, 2.2, 6.97), True, "floor")
-    if d["style"] == "CLASSIC" and H > 7:
+    if d["style"] == "CLASSIC" and H > 7.1:
         want(
             (3.3 if not d["hasScoop"] else 5.3, -10 if n.startswith("label25") else 6.1, 7.03),
             False,
@@ -174,6 +174,10 @@ def one(c):
         want((8.3, 21 - t / 2 + 0.03, z), True, "dividerY thin")
         if H - d["labelDepth"] >= z:
             want((8.3, 21 - t / 2 - 0.03, z), False, "dividerY thick")
+    if "expectNote" in d:
+        want((3.3, 2.2, H - 0.01), True, "no pocket")
+        if not any(d["expectNote"] in i for i in info):
+            E.append("missing note")
     if d["hasScrews"] and not d["hasMagnets"]:
         r, q = d["screwDiameter"] / 2, d["screwDepth"]
         want((13 + r - 0.03, 13, q - 0.03), False, "screw")

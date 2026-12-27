@@ -21,7 +21,7 @@ It makes bins only. Use any standard Gridfinity base generator for the baseplate
 | --- | --- | --- |
 | Style | Classic | Classic, Light (hollow feet) or Solid |
 | Width and length | 1 cell | 1 to 42 cells of 42 mm |
-| Height | 3U | 1U to 100U, fractions allowed; 1U is 7 mm |
+| Height | 3U | 1U to 100U, rounded to 2 decimal places; 1U is 7 mm |
 | Wall thickness | 1.2 mm | 0.8 to 4 mm; also sets the floor of Light bins |
 | Divider thickness | 0.8 mm | 0.4 to 4 mm |
 | Stacking lip | On | Adds 4.4 mm to the height |
