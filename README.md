@@ -12,23 +12,28 @@ It makes bins only. Use any standard Gridfinity base generator for the baseplate
 ## Install
 
 1. In an Onshape document, create a Feature Studio.
-2. Replace its contents with [gridfinity-bin-mk2.fs](gridfinity-bin-mk2.fs) and commit.
-3. Add **Gridfinity Bin Mk2** to your toolbar as a custom feature.
+2. Replace its contents with [gridfinity-bin-mk2.fs](gridfinity-bin-mk2.fs).
+3. Set up or remove the icon as described below. The code won't work in your document until you do.
+4. Commit, then add **Gridfinity Bin Mk2** to your toolbar as a custom feature.
 
-### Icon (optional)
+### Icon
 
 <img src="imgAssets/bin-icon.svg" width="64" height="64" alt="Gridfinity bin icon">
 
-Without this step the feature works the same but shows Onshape's generic icon. The import contains
-IDs that Onshape assigns to your copy of the file, so it can't be filled in ahead of time.
+The `BinIcon::import` line near the top of the code contains IDs that only work in the author's Onshape
+document.
+
+**To use the icon:**
 
 1. Import [bin-icon.svg](imgAssets/bin-icon.svg) into the same Onshape document. It becomes its own tab.
-2. In the Feature Studio, put the cursor on the commented `BinIcon::import` line near the top. Use the
-   import button to select the icon's tab, and Onshape inserts an `import(...)` line.
-3. Put `BinIcon::` in front of that line, so it reads `BinIcon::import(...)`, and delete the commented one.
-4. Uncomment `"Icon" : BinIcon::BLOB_DATA,` just above the feature, then commit.
+2. In the Feature Studio, delete the `BinIcon::import` line. With the cursor in its place, use the import
+   button to select the icon's tab. Onshape inserts an `import(...)` line.
+3. Put `BinIcon::` in front of that line, so it reads `BinIcon::import(...)`.
 
-When you paste in a newer version of the code, keep your `BinIcon::import` line and uncomment `"Icon"` again.
+**To go without it:** delete the `BinIcon::import` line and the `"Icon" : BinIcon::BLOB_DATA,` line just
+above the feature. Onshape then shows its generic icon.
+
+Do the same again when you paste in a newer version, or keep your own `BinIcon::import` line.
 
 ## Options
 

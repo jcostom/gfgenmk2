@@ -7,6 +7,9 @@
 
 const fs = require("fs");
 let s = fs.readFileSync(process.argv[2], "utf8");
+// Onshape attaches an annotation to whatever follows it, so the feature's must sit right above it
+if (!/^annotation \{[^{}]*"Feature Type Name"[^{}]*\}\s*export const \w+ = defineFeature/m.test(s))
+  throw Error("the feature annotation is not directly above the feature");
 function strip(s, re) {
   let m;
   while ((m = re.exec(s))) {

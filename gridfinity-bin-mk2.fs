@@ -1,9 +1,9 @@
 FeatureScript 3149;
 import(path : "onshape/std/common.fs", version : "3149.0");
 
-// Optional toolbar icon. Upload imgAssets/bin-icon.svg to the same Onshape document, import that tab here with
-// "BinIcon::" in front of the import, and uncomment the "Icon" line above the feature. See the README.
-// BinIcon::import(path : "...", version : "...");
+// Toolbar icon: imgAssets/bin-icon.svg, uploaded as a tab. These IDs only work in the author's Onshape
+// document. In any other document, replace them or remove the icon, as the README explains.
+BinIcon::import(path : "522a124c973b4021b29d6bbf", version : "6a18a4caaf05e858d2acbee0");
 
 // Gridfinity Bin Mk2
 //
@@ -103,7 +103,7 @@ export enum CompartmentSizing
 annotation {
         "Feature Type Name" : "Gridfinity Bin Mk2",
         "Feature Type Description" : "Gridfinity bin with fractional unit heights and adjustable wall thickness",
-        // "Icon" : BinIcon::BLOB_DATA,
+        "Icon" : BinIcon::BLOB_DATA,
         "Feature Name Template" : "#binName"
     }
 export const gridfinityBinMk2 = defineFeature(function(context is Context, id is Id, definition is map)
