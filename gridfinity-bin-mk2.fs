@@ -49,9 +49,11 @@ const PERCENT_BOUNDS = { (unitless) : [1, 50, 100] } as RealBoundSpec;
 const COMPARTMENT_SIZE_BOUNDS = { (millimeter) : [1, 30, 1800] } as LengthBoundSpec;
 const LABEL_DEPTH_BOUNDS = { (millimeter) : [3, 6, 25] } as LengthBoundSpec;
 const LABEL_DROP_BOUNDS = { (millimeter) : [0, 0, 10] } as LengthBoundSpec;
-const MAGNET_RADIUS_BOUNDS = { (millimeter) : [1, 3, 4.75] } as LengthBoundSpec;
-const MAGNET_DEPTH_BOUNDS = { (millimeter) : [1, 2, 5] } as LengthBoundSpec;
-const SCREW_RADIUS_BOUNDS = { (millimeter) : [1, 1.5, 4.75] } as LengthBoundSpec;
+// Magnet and screw holes can be up to 9.5 mm wide, clearance included. Anything wider would break through the edge of the foot.
+const MAGNET_DIAMETER_BOUNDS = { (millimeter) : [1, 6, 9] } as LengthBoundSpec;
+const MAGNET_CLEARANCE_BOUNDS = { (millimeter) : [0, 0.1, 0.5] } as LengthBoundSpec;
+const MAGNET_DEPTH_BOUNDS = { (millimeter) : [1, 3, 5] } as LengthBoundSpec;
+const SCREW_DIAMETER_BOUNDS = { (millimeter) : [2, 3, 9.5] } as LengthBoundSpec;
 const SCREW_DEPTH_BOUNDS = { (millimeter) : [2, 4.75, 5] } as LengthBoundSpec;
 
 // ---------- Options ----------
@@ -155,8 +157,11 @@ export const gridfinityBinMk2 = defineFeature(function(context is Context, id is
             {
                 annotation { "Group Name" : "Magnet holes", "Collapsed By Default" : false, "Driving Parameter" : "hasMagnets" }
                 {
-                    annotation { "Name" : "Magnet hole radius", "UIHint" : [UIHint.REMEMBER_PREVIOUS_VALUE] }
-                    isLength(definition.magnetRadius, MAGNET_RADIUS_BOUNDS);
+                    annotation { "Name" : "Magnet diameter", "UIHint" : [UIHint.REMEMBER_PREVIOUS_VALUE] }
+                    isLength(definition.magnetDiameter, MAGNET_DIAMETER_BOUNDS);
+
+                    annotation { "Name" : "Diameter clearance", "Description" : "Added to the magnet diameter to get the hole diameter.", "UIHint" : [UIHint.REMEMBER_PREVIOUS_VALUE] }
+                    isLength(definition.magnetClearance, MAGNET_CLEARANCE_BOUNDS);
 
                     annotation { "Name" : "Magnet hole depth", "UIHint" : [UIHint.REMEMBER_PREVIOUS_VALUE] }
                     isLength(definition.magnetDepth, MAGNET_DEPTH_BOUNDS);
@@ -170,8 +175,8 @@ export const gridfinityBinMk2 = defineFeature(function(context is Context, id is
             {
                 annotation { "Group Name" : "Screw holes", "Collapsed By Default" : false, "Driving Parameter" : "hasScrews" }
                 {
-                    annotation { "Name" : "Screw hole radius", "UIHint" : [UIHint.REMEMBER_PREVIOUS_VALUE] }
-                    isLength(definition.screwRadius, SCREW_RADIUS_BOUNDS);
+                    annotation { "Name" : "Screw hole diameter", "UIHint" : [UIHint.REMEMBER_PREVIOUS_VALUE] }
+                    isLength(definition.screwDiameter, SCREW_DIAMETER_BOUNDS);
 
                     annotation { "Name" : "Screw hole depth", "UIHint" : [UIHint.REMEMBER_PREVIOUS_VALUE] }
                     isLength(definition.screwDepth, SCREW_DEPTH_BOUNDS);
@@ -606,11 +611,12 @@ function cutHoles(context is Context, id is Id, definition is map, spec is map, 
     var tools = [];
     if (definition.hasMagnets)
     {
-        tools = append(tools, createPins(context, id + "magnets", spec, definition.magnetRadius, definition.magnetDepth));
+        const holeRadius = (definition.magnetDiameter + definition.magnetClearance) / 2;
+        tools = append(tools, createPins(context, id + "magnets", spec, holeRadius, definition.magnetDepth));
     }
     if (definition.hasScrews)
     {
-        tools = append(tools, createPins(context, id + "screws", spec, definition.screwRadius, definition.screwDepth));
+        tools = append(tools, createPins(context, id + "screws", spec, definition.screwDiameter / 2, definition.screwDepth));
     }
     if (size(tools) > 0)
     {

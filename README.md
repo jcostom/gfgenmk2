@@ -1,5 +1,9 @@
 # Gridfinity Bin Mk2
 
+> [!WARNING]
+> **Work in progress.** Options and defaults may still change, and updating can alter bins you have
+> already made. Print one small bin and check the fit before you print a batch.
+
 An Onshape custom feature that generates [Gridfinity](https://gridfinity.xyz) bins, with fractional
 heights and adjustable wall thickness. A 3.5U bin is as easy as a 3U one.
 
@@ -23,7 +27,9 @@ It makes bins only. Use any standard Gridfinity base generator for the baseplate
 | Stacking lip | On | Adds 4.4 mm to the height |
 | Label shelf | Off | 3 to 25 mm deep, at the back or in every row |
 | Scoop | Off | Classic only, at the front or in every row |
-| Magnet and screw holes | Off | Classic and Solid, with adjustable radius and depth |
+| Magnet holes | Off | Classic and Solid; 6 x 3 mm magnets by default, 1 to 9 mm diameter, 1 to 5 mm deep |
+| Magnet diameter clearance | 0.1 mm | 0 to 0.5 mm, added to the magnet diameter |
+| Screw holes | Off | Classic and Solid; 3 mm diameter by default, 2 to 9.5 mm, 2 to 5 mm deep |
 | Compartments | Off | 2 to 50 in each direction, equal or custom sizes |
 | Position | 0 | Half cells in X and Y, height units in Z |
 

@@ -127,10 +127,11 @@ const base = {
   labelDepth: 6,
   labelDrop: 0,
   hasMagnets: false,
-  magnetRadius: 3,
-  magnetDepth: 2,
+  magnetDiameter: 6,
+  magnetClearance: 0.1,
+  magnetDepth: 3,
   hasScrews: false,
-  screwRadius: 1.5,
+  screwDiameter: 3,
   screwDepth: 4.75,
   divideX: false,
   countX: 2,
@@ -188,9 +189,11 @@ add("SOLID-magnets", {
   style: "SOLID",
   heightUnits: 2.5,
   hasMagnets: true,
-  magnetRadius: 4.75,
+  magnetDiameter: 9,
+  magnetClearance: 0.5,
   magnetDepth: 5,
 });
+add("SOLID-screws", { style: "SOLID", hasScrews: true, screwDiameter: 4, screwDepth: 5 });
 add("label25-short", { heightUnits: 1.5, hasLabel: true, labelDepth: 25 });
 add("custom-sizes", {
   cellsX: 3,

@@ -174,8 +174,13 @@ def one(c):
         want((8.3, 21 - t / 2 + 0.03, z), True, "dividerY thin")
         if H - d["labelDepth"] >= z:
             want((8.3, 21 - t / 2 - 0.03, z), False, "dividerY thick")
+    if d["hasScrews"] and not d["hasMagnets"]:
+        r, q = d["screwDiameter"] / 2, d["screwDepth"]
+        want((13 + r - 0.03, 13, q - 0.03), False, "screw")
+        want((13 + r + 0.03, 13, q - 0.03), True, "screw")
+        want((13, 13, q + 0.03), True, "screw depth")
     if d["hasMagnets"]:
-        r, q = d["magnetRadius"], d["magnetDepth"]
+        r, q = (d["magnetDiameter"] + d["magnetClearance"]) / 2, d["magnetDepth"]
         want((13 + r - 0.03, 13, q / 2), False, "magnet")
         want((13 + r + 0.03, 13, q / 2), True, "magnet")
         want((13 + (1.6 if d["hasScrews"] else 0), 13, q + 0.03), True, "magnet depth")
