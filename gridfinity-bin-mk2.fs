@@ -43,6 +43,7 @@ const HEIGHT_DECIMALS = 2;  // heights are rounded to 0.01 units (0.07 mm), fine
 const HEIGHT_BOUNDS = { (unitless) : [1, 3, 100] } as RealBoundSpec;
 const WALL_BOUNDS = { (millimeter) : [0.8, 1.2, 4] } as LengthBoundSpec;
 const DIVIDER_BOUNDS = { (millimeter) : [0.4, 0.8, 4] } as LengthBoundSpec;
+const FLOOR_FILLET_BOUNDS = { (millimeter) : [0, 0.6, 2] } as LengthBoundSpec;
 const CELL_COUNT_BOUNDS = { (unitless) : [1, 1, 42] } as IntegerBoundSpec;
 const HALF_CELL_OFFSET_BOUNDS = { (unitless) : [-100, 0, 100] } as IntegerBoundSpec;
 const HEIGHT_OFFSET_BOUNDS = { (unitless) : [-100, 0, 100] } as RealBoundSpec;
@@ -120,6 +121,12 @@ export const gridfinityBinMk2 = defineFeature(function(context is Context, id is
             {
                 annotation { "Name" : "Wall thickness", "Description" : "Outer walls, and the floor of Light bins.", "UIHint" : [UIHint.REMEMBER_PREVIOUS_VALUE] }
                 isLength(definition.wallThickness, WALL_BOUNDS);
+            }
+
+            if (definition.style == BinStyle.CLASSIC)
+            {
+                annotation { "Name" : "Floor fillet", "Description" : "Rounds the joint between the floor and the walls and dividers to strengthen it. 0 turns it off.", "UIHint" : [UIHint.REMEMBER_PREVIOUS_VALUE] }
+                isLength(definition.floorFillet, FLOOR_FILLET_BOUNDS);
             }
         }
 
@@ -349,6 +356,7 @@ function planBin(definition is map) returns map
     var columns = [];
     var labels = [];
     var scoops = [];
+    var floorFillet = 0;
 
     if (!isSolid && top - UNIT_HEIGHT > MIN_POCKET_DEPTH)
     {
@@ -362,6 +370,20 @@ function planBin(definition is map) returns map
         // Depth available above the solid floor, and the height where the wall starts to widen into the lip
         const depth = top - UNIT_HEIGHT;
         const lipSupport = definition.hasLip ? max(LIP_INSET - wall, 0) : 0;
+
+        if (definition.style == BinStyle.CLASSIC)
+        {
+            // Keep the fillet below the lip support and leave some flat floor in every compartment
+            floorFillet = min(definition.floorFillet / millimeter, 0.8 * (depth - lipSupport));
+            for (var compartment in concatenateArrays([columns, rows]))
+            {
+                floorFillet = min(floorFillet, 0.4 * (compartment.end - compartment.start));
+            }
+            if (floorFillet < 0.1)
+            {
+                floorFillet = 0;
+            }
+        }
 
         if (definition.hasLabel)
         {
@@ -420,6 +442,7 @@ function planBin(definition is map) returns map
             "wall" : wall,
             "divider" : divider,
             "floorZ" : floorZ,
+            "floorFillet" : floorFillet,
             "isSolid" : isSolid,
             "isLight" : isLight,
             "hasLip" : definition.hasLip,
@@ -534,14 +557,23 @@ function createCavity(context is Context, id is Id, spec is map) returns array
     if (hasPocket)
     {
         const pocketTop = lipSupport > 0 ? spec.top : spec.top + 1;
-        parts = append(parts, createBlock(context, id + "pocket", spec.bounds, wall, max(CORNER_RADIUS - wall, 0.5),
+        const pocketId = id + "pocket";
+        parts = append(parts, createBlock(context, pocketId, spec.bounds, wall, max(CORNER_RADIUS - wall, spec.floorFillet + 0.5),
                     spec.floorZ, pocketTop, 0, lipSupport));
+        if (spec.floorFillet > 0)
+        {
+            opFillet(context, id + "floorFillet", {
+                        "entities" : qCapEntity(pocketId + "extrude", CapType.START, EntityType.EDGE),
+                        "radius" : spec.floorFillet * millimeter,
+                        "tangentPropagation" : true
+                    });
+        }
     }
 
     if (spec.hasLip)
     {
-        // The band reaches down into the pocket if it is the narrower of the two
-        const bandStart = !spec.isSolid && lipSupport > 0 && depth > MIN_POCKET_DEPTH ? spec.floorZ : spec.top;
+        // The band reaches down into the pocket if it is the narrower of the two, but not into the floor fillet
+        const bandStart = !spec.isSolid && lipSupport > 0 && depth > MIN_POCKET_DEPTH ? spec.floorZ + spec.floorFillet : spec.top;
         const bandTop = spec.top + LIP_BAND_HEIGHT;
         parts = append(parts, createBlock(context, id + "lipBand", spec.bounds, LIP_INSET, CORNER_RADIUS - LIP_INSET,
                     bandStart, bandTop + 0.5, 0, 0));
@@ -584,13 +616,13 @@ function cutInteriorFeatures(context is Context, id is Id, spec is map, cavity i
 
     for (var i = 1; i < size(spec.columns); i += 1)
     {
-        tools = append(tools, createBox(context, id + ("dividerX" ~ i),
-                    spec.columns[i - 1].end, bounds.y0 - 1, spec.columns[i].start, bounds.y1 + 1, -1, spec.top));
+        tools = append(tools, createDivider(context, id + ("dividerX" ~ i), spec, true,
+                    spec.columns[i - 1].end, spec.columns[i].start));
     }
     for (var i = 1; i < size(spec.rows); i += 1)
     {
-        tools = append(tools, createBox(context, id + ("dividerY" ~ i),
-                    bounds.x0 - 1, spec.rows[i - 1].end, bounds.x1 + 1, spec.rows[i].start, -1, spec.top));
+        tools = append(tools, createDivider(context, id + ("dividerY" ~ i), spec, false,
+                    spec.rows[i - 1].end, spec.rows[i].start));
     }
 
     for (var i = 0; i < size(spec.labels); i += 1)
@@ -626,6 +658,45 @@ function cutInteriorFeatures(context is Context, id is Id, spec is map, cavity i
     {
         subtractBodies(context, id + "cut", qUnion(cavity), qUnion(tools));
     }
+}
+
+// A divider across the whole bin, between two X positions (acrossWidth) or two Y positions.
+// With a floor fillet, the foot of the divider flares out to meet the floor.
+function createDivider(context is Context, id is Id, spec is map, acrossWidth is boolean, near is number, far is number) returns Query
+{
+    const bounds = spec.bounds;
+    const radius = spec.floorFillet;
+    if (radius == 0)
+    {
+        return acrossWidth
+            ? createBox(context, id, near, bounds.y0 - 1, far, bounds.y1 + 1, -1, spec.top)
+            : createBox(context, id, bounds.x0 - 1, near, bounds.x1 + 1, far, -1, spec.top);
+    }
+
+    // The sketch is upright, with its vertical axis along Z
+    const origin = acrossWidth ? vector(0, bounds.y1 + 1, 0) : vector(bounds.x0 - 1, 0, 0);
+    const normal = acrossWidth ? vector(0, -1, 0) : vector(1, 0, 0);
+    const sideways = acrossWidth ? vector(1, 0, 0) : vector(0, 1, 0);
+    const distance = acrossWidth ? bounds.y1 - bounds.y0 + 2 : bounds.x1 - bounds.x0 + 2;
+
+    const floorZ = spec.floorZ;
+    const middle = radius * (1 - sqrt(0.5)); // from the sharp corner to the middle of the arc
+    const sketchId = id + "sketch";
+    const sketch = newSketchOnPlane(context, sketchId, {
+                "sketchPlane" : plane(vector(origin[0] * millimeter, origin[1] * millimeter, origin[2] * millimeter), normal, sideways)
+            });
+    skLineSegment(sketch, "top", { "start" : point2(near, spec.top), "end" : point2(far, spec.top) });
+    skLineSegment(sketch, "farSide", { "start" : point2(far, spec.top), "end" : point2(far, floorZ + radius) });
+    skArc(sketch, "farFillet", { "start" : point2(far, floorZ + radius), "mid" : point2(far + middle, floorZ + middle), "end" : point2(far + radius, floorZ) });
+    skLineSegment(sketch, "farFoot", { "start" : point2(far + radius, floorZ), "end" : point2(far + radius, floorZ - 1) });
+    skLineSegment(sketch, "bottom", { "start" : point2(far + radius, floorZ - 1), "end" : point2(near - radius, floorZ - 1) });
+    skLineSegment(sketch, "nearFoot", { "start" : point2(near - radius, floorZ - 1), "end" : point2(near - radius, floorZ) });
+    skArc(sketch, "nearFillet", { "start" : point2(near - radius, floorZ), "mid" : point2(near - middle, floorZ + middle), "end" : point2(near, floorZ + radius) });
+    skLineSegment(sketch, "nearSide", { "start" : point2(near, floorZ + radius), "end" : point2(near, spec.top) });
+    skSolve(sketch);
+    const body = extrudeSketch(context, id + "extrude", sketchId, normal, distance);
+    deleteSketch(context, id + "cleanUp", sketchId);
+    return body;
 }
 
 // Pilot holes that a machine screw can cut its own thread into. They allow for printed holes
