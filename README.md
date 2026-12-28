@@ -81,6 +81,11 @@ it out and says so.
 | Magnet diameter clearance | 0.1 mm | 0 to 0.5 mm, added to the magnet diameter |
 | Filler space | Off | 0 to 42 mm on each side, such as to fill a drawer |
 | Solid filler | On | Turn off to save material with pockets; filler narrower than 10 mm is always solid |
+| Split to fit bed | Off | Divides the base into pieces for a bed of 100 to 2000 mm each way, 250 mm by default |
+
+**Large bases:** with "Split to fit bed", the base becomes the fewest pieces that fit, as equal in size as
+possible. Each piece is a part of its own, in its final position. Enter the usable size of the bed, with room
+for a brim. The pieces have no joints: a drawer or bins that span two pieces hold them together.
 
 The plate is 4.6 mm high and open at the bottom. Magnets add their depth plus 1 mm below it. They go in
 from the top, and a smaller hole underneath lets you push them out again.

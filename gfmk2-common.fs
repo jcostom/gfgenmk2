@@ -58,7 +58,7 @@ export function extrudeSketch(context is Context, id is Id, sketchId is Id, dire
     return qCreatedBy(id, EntityType.BODY);
 }
 
-// Draws a rectangle with rounded corners, each with its own radius
+// Draws a rectangle with rounded corners, each with its own radius. A radius of 0 leaves the corner square.
 export function sketchOutline(sketch is Sketch, prefix is string, x0 is number, y0 is number, x1 is number, y1 is number, radii is map)
 {
     const frontLeft = radii.frontLeft;
@@ -68,13 +68,25 @@ export function sketchOutline(sketch is Sketch, prefix is string, x0 is number, 
     const near = 1 - sqrt(0.5); // times the radius: from the square corner to the middle of the arc
 
     skLineSegment(sketch, prefix ~ "front", { "start" : point2(x0 + frontLeft, y0), "end" : point2(x1 - frontRight, y0) });
-    skArc(sketch, prefix ~ "frontRightCorner", { "start" : point2(x1 - frontRight, y0), "mid" : point2(x1 - near * frontRight, y0 + near * frontRight), "end" : point2(x1, y0 + frontRight) });
+    if (frontRight > 0)
+    {
+        skArc(sketch, prefix ~ "frontRightCorner", { "start" : point2(x1 - frontRight, y0), "mid" : point2(x1 - near * frontRight, y0 + near * frontRight), "end" : point2(x1, y0 + frontRight) });
+    }
     skLineSegment(sketch, prefix ~ "right", { "start" : point2(x1, y0 + frontRight), "end" : point2(x1, y1 - backRight) });
-    skArc(sketch, prefix ~ "backRightCorner", { "start" : point2(x1, y1 - backRight), "mid" : point2(x1 - near * backRight, y1 - near * backRight), "end" : point2(x1 - backRight, y1) });
+    if (backRight > 0)
+    {
+        skArc(sketch, prefix ~ "backRightCorner", { "start" : point2(x1, y1 - backRight), "mid" : point2(x1 - near * backRight, y1 - near * backRight), "end" : point2(x1 - backRight, y1) });
+    }
     skLineSegment(sketch, prefix ~ "back", { "start" : point2(x1 - backRight, y1), "end" : point2(x0 + backLeft, y1) });
-    skArc(sketch, prefix ~ "backLeftCorner", { "start" : point2(x0 + backLeft, y1), "mid" : point2(x0 + near * backLeft, y1 - near * backLeft), "end" : point2(x0, y1 - backLeft) });
+    if (backLeft > 0)
+    {
+        skArc(sketch, prefix ~ "backLeftCorner", { "start" : point2(x0 + backLeft, y1), "mid" : point2(x0 + near * backLeft, y1 - near * backLeft), "end" : point2(x0, y1 - backLeft) });
+    }
     skLineSegment(sketch, prefix ~ "left", { "start" : point2(x0, y1 - backLeft), "end" : point2(x0, y0 + frontLeft) });
-    skArc(sketch, prefix ~ "frontLeftCorner", { "start" : point2(x0, y0 + frontLeft), "mid" : point2(x0 + near * frontLeft, y0 + near * frontLeft), "end" : point2(x0 + frontLeft, y0) });
+    if (frontLeft > 0)
+    {
+        skArc(sketch, prefix ~ "frontLeftCorner", { "start" : point2(x0, y0 + frontLeft), "mid" : point2(x0 + near * frontLeft, y0 + near * frontLeft), "end" : point2(x0 + frontLeft, y0) });
+    }
 }
 
 // A vertical block with rounded corners. The outline is the box shrunk by the inset on every side.

@@ -11,7 +11,8 @@ BaseIcon::import(path : "39976a5fcd205e4265315f19", version : "81380b1d5f1dbeb56
 // Gridfinity Base Mk2
 //
 // How the base is built:
-//   1. plate = a block covering all grid cells and the filler space
+//   1. plate = a block covering all grid cells and the filler space, in several pieces if it has to fit
+//      a smaller print bed. The pieces meet between grid cells.
 //   2. one pocket per grid cell, shaped to take the foot of a bin, is cut out of the plate
 //   3. filler space gets pockets too, unless it is solid
 //   4. with magnets, the plate continues below the pockets to hold them
@@ -37,6 +38,7 @@ const MAGNET_WALL = 1.8;    // around the magnets
 const MIN_FILLER_POCKET = 10; // narrower filler space is always solid
 
 const CELL_COUNT_BOUNDS = { (unitless) : [1, 2, 42] } as IntegerBoundSpec;
+const BED_BOUNDS = { (millimeter) : [100, 250, 2000] } as LengthBoundSpec;
 const FILLER_BOUNDS = { (millimeter) : [0, 0, 42] } as LengthBoundSpec;
 
 // ---------- Feature ----------
@@ -115,14 +117,31 @@ export const gridfinityBaseMk2 = defineFeature(function(context is Context, id i
                 definition.hasSolidFiller is boolean;
             }
         }
+
+        annotation { "Name" : "Split to fit bed", "Description" : "Divides a large base into pieces that fit on the print bed.", "UIHint" : [UIHint.REMEMBER_PREVIOUS_VALUE] }
+        definition.hasSplit is boolean;
+
+        if (definition.hasSplit)
+        {
+            annotation { "Group Name" : "Split to fit bed", "Collapsed By Default" : false, "Driving Parameter" : "hasSplit" }
+            {
+                annotation { "Name" : "Bed width", "Description" : "The usable size. Leave room for a brim and for areas the printer cannot reach.", "UIHint" : [UIHint.REMEMBER_PREVIOUS_VALUE] }
+                isLength(definition.bedX, BED_BOUNDS);
+
+                annotation { "Name" : "Bed length", "Description" : "The usable size. Leave room for a brim and for areas the printer cannot reach.", "UIHint" : [UIHint.REMEMBER_PREVIOUS_VALUE] }
+                isLength(definition.bedY, BED_BOUNDS);
+            }
+        }
     }
     {
         const spec = planBase(definition);
 
+        const pieceCount = size(spec.piecesX) * size(spec.piecesY);
         const baseName = "Base " ~ definition.cellsX ~ "x" ~ definition.cellsY ~ (definition.hasMagnets ? " magnetic" : "");
-        setFeatureComputedParameter(context, id, { "name" : "baseName", "value" : baseName });
+        setFeatureComputedParameter(context, id, { "name" : "baseName", "value" : baseName ~ (pieceCount > 1 ? ", " ~ pieceCount ~ " pieces" : "") });
 
-        const base = createPlate(context, id + "plate", spec);
+        const plates = createPlates(context, id + "plate", spec);
+        const base = qUnion(mapArray(plates, plate => plate.body));
         subtractBodies(context, id + "cutPockets", base, createPockets(context, id + "pockets", spec));
         if (spec.hasMagnets)
         {
@@ -131,7 +150,12 @@ export const gridfinityBaseMk2 = defineFeature(function(context is Context, id i
 
         moveToPosition(context, id + "position", base, definition);
 
-        setProperty(context, { "entities" : base, "propertyType" : PropertyType.NAME, "value" : baseName });
+        // Pieces are numbered from left to right, then from front to back
+        for (var i = 0; i < pieceCount; i += 1)
+        {
+            const pieceName = pieceCount > 1 ? ", piece " ~ (i + 1) ~ " of " ~ pieceCount ~ " (" ~ plates[i].size ~ ")" : "";
+            setProperty(context, { "entities" : plates[i].body, "propertyType" : PropertyType.NAME, "value" : baseName ~ pieceName });
+        }
     });
 
 // ---------- Planning: numbers only, no geometry ----------
@@ -150,12 +174,8 @@ function planBase(definition is map) returns map
     const magnetRadius = hasMagnets ? (definition.magnetDiameter + definition.magnetClearance) / millimeter / 2 : 0;
 
     return {
-            "bounds" : {
-                "x0" : -CELL / 2 - left,
-                "y0" : -CELL / 2 - front,
-                "x1" : (definition.cellsX - 0.5) * CELL + right,
-                "y1" : (definition.cellsY - 0.5) * CELL + back
-            },
+            "piecesX" : planPieces(definition.cellsX, left, right, definition.hasSplit ? definition.bedX / millimeter : undefined, "bedX"),
+            "piecesY" : planPieces(definition.cellsY, front, back, definition.hasSplit ? definition.bedY / millimeter : undefined, "bedY"),
             "cellsX" : definition.cellsX,
             "cellsY" : definition.cellsY,
             "columns" : hasFillerPockets ? planPockets(definition.cellsX, left, right) : planPockets(definition.cellsX, 0, 0),
@@ -166,6 +186,46 @@ function planBase(definition is map) returns map
             "magnetRadius" : magnetRadius,
             "bottom" : hasMagnets ? -(magnetDepth + MAGNET_FLOOR) : 0
         };
+}
+
+// Splits one axis into the fewest pieces that fit the bed, as equal in length as possible. Filler
+// space belongs to the first and last piece. Without a bed size, there is one piece.
+function planPieces(cells is number, fillerBefore is number, fillerAfter is number, bed, parameterName is string) returns array
+{
+    for (var count = 1; count <= cells; count += 1)
+    {
+        // Start with one cell per piece, then give each remaining cell to the shortest piece
+        var lengths = makeArray(count, CELL);
+        lengths[0] += fillerBefore;
+        lengths[count - 1] += fillerAfter;
+        var cellCounts = makeArray(count, 1);
+        for (var i = count; i < cells; i += 1)
+        {
+            var shortest = 0;
+            for (var k = 1; k < count; k += 1)
+            {
+                if (lengths[k] < lengths[shortest])
+                {
+                    shortest = k;
+                }
+            }
+            lengths[shortest] += CELL;
+            cellCounts[shortest] += 1;
+        }
+
+        if (bed == undefined || max(lengths) <= bed)
+        {
+            var pieces = [];
+            var position = -CELL / 2 - fillerBefore;
+            for (var k = 0; k < count; k += 1)
+            {
+                pieces = append(pieces, { "start" : position, "end" : position + lengths[k], "cells" : cellCounts[k] });
+                position += lengths[k];
+            }
+            return pieces;
+        }
+    }
+    throw regenError("The filler space does not fit on the bed. Use less filler space or a larger bed.", [parameterName]);
 }
 
 // The pockets along one axis: all grid cells, plus the filler space on either side if it is wide
@@ -188,13 +248,36 @@ function planPockets(cells is number, fillerBefore is number, fillerAfter is num
 
 // ---------- Building ----------
 
-// The base before anything is cut out of it
-function createPlate(context is Context, id is Id, spec is map) returns Query
+// The plate before anything is cut out of it, as one body per piece. Only the outer corners of the
+// whole base are rounded.
+function createPlates(context is Context, id is Id, spec is map) returns array
 {
-    const bounds = spec.bounds;
-    return spec.hasRoundedCorners
-        ? createBlock(context, id, bounds, 0, CORNER_RADIUS, spec.bottom, PLATE_TOP, 0, 0)
-        : createBox(context, id, bounds.x0, bounds.y0, bounds.x1, bounds.y1, spec.bottom, PLATE_TOP);
+    const lastX = size(spec.piecesX) - 1;
+    const lastY = size(spec.piecesY) - 1;
+    const outer = spec.hasRoundedCorners ? CORNER_RADIUS : 0;
+    var plates = [];
+    for (var j = 0; j <= lastY; j += 1)
+    {
+        for (var i = 0; i <= lastX; i += 1)
+        {
+            const x = spec.piecesX[i];
+            const y = spec.piecesY[j];
+            const plateId = id + ("piece_" ~ i ~ "_" ~ j);
+            const sketchId = plateId + "sketch";
+            const sketch = newSketchOnPlane(context, sketchId, { "sketchPlane" : horizontalPlane(spec.bottom) });
+            sketchOutline(sketch, "", x.start, y.start, x.end, y.end, {
+                        "frontLeft" : i == 0 && j == 0 ? outer : 0,
+                        "frontRight" : i == lastX && j == 0 ? outer : 0,
+                        "backRight" : i == lastX && j == lastY ? outer : 0,
+                        "backLeft" : i == 0 && j == lastY ? outer : 0
+                    });
+            skSolve(sketch);
+            const body = extrudeSketch(context, plateId + "extrude", sketchId, vector(0, 0, 1), PLATE_TOP - spec.bottom);
+            deleteSketch(context, plateId + "cleanUp", sketchId);
+            plates = append(plates, { "body" : body, "size" : x.cells ~ "x" ~ y.cells });
+        }
+    }
+    return plates;
 }
 
 // The empty space for the feet of the bins, and in the filler space unless that is solid

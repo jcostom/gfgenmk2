@@ -7,9 +7,12 @@ compartment count, holes, whether bins stack without colliding, and whether they
 Usage: python tests/run.py [text]    (only run cases whose name contains the text)
 """
 
-import json, os, subprocess, sys
+import itertools, json, os, subprocess, sys
 from multiprocessing import Pool
-from cadquery import Vector as V, Edge, Wire, Face, Solid, Plane
+from OCP.BRepClass3d import BRepClass3d_SolidClassifier
+from OCP.TopAbs import TopAbs_IN
+from OCP.gp import gp_Pnt
+from cadquery import Compound, Vector as V, Edge, Wire, Face, Solid, Plane
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FEATURES = {k: os.path.join(HERE, "..", f"gfmk2-{k}.fs") for k in ("bin", "base")}
@@ -116,22 +119,37 @@ def build(ops):
     return B, info
 
 
+def best_split(cells, before, after, bed):
+    """Fewest pieces that fit the bed, and the shortest possible longest piece, by trying every split."""
+    for count in range(1, cells + 1):
+        longest = []
+        for cuts in itertools.combinations(range(1, cells), count - 1):
+            edges = (0, *cuts, cells)
+            lengths = [42 * (b - a) for a, b in zip(edges, edges[1:])]
+            lengths[0] += before
+            lengths[-1] += after
+            longest.append(max(lengths))
+        if min(longest) <= bed:
+            return count, min(longest)
+
+
 def check_base(c):
     n, d = c["n"], c["d"]
     E = []
     if c.get("err"):
-        return n, [c["err"]], 0, []
+        return n, [] if n.startswith("ERR") and "REGEN" in c["err"] else [c["err"]], 0, []
+    if n.startswith("ERR"):
+        return n, ["expected an error"], 0, []
     try:
         B, info = build(c["ops"])
         foot = build(c["bin"])[0][0][1]
     except Exception as e:
         return n, [f"{type(e).__name__}: {e}"], 0, []
-    if len(B) != 1:
-        return n, [f"{len(B)} bodies"], 0, info
     dx, dy, dz = d["offsetX"] * 21, d["offsetY"] * 21, d.get("expectOffset", d["offsetZ"]) * 7
-    s = B[0][1].translate(V(-dx, -dy, -dz))
-    if not s.isValid():
+    pieces = [b[1].translate(V(-dx, -dy, -dz)) for b in B]
+    if not all(p.isValid() for p in pieces):
         E.append("invalid")
+    s = Compound.makeCompound(pieces)
     l, r, f, b = [d["filler" + k] if d["hasFiller"] else 0 for k in ("Left", "Right", "Front", "Back")]
     x0, y0, x1, y1 = -21 - l, -21 - f, 42 * d["cellsX"] - 21 + r, 42 * d["cellsY"] - 21 + b
     bottom = -d["magnetDepth"] - 1 if d["hasMagnets"] else 0
@@ -140,8 +158,25 @@ def check_base(c):
         if abs(g - x) > 2e-3:
             E.append(f"bbox {g:.3f} want {x:.3f}")
 
+    # One classifier per piece: much faster than isInside, which starts over for every point
+    classifiers = [(q, q.BoundingBox(), BRepClass3d_SolidClassifier(q.wrapped)) for q in pieces]
+
+    def inside(p):
+        for _, box, classifier in classifiers:
+            if box.xmin <= p[0] <= box.xmax and box.ymin <= p[1] <= box.ymax:
+                classifier.Perform(gp_Pnt(*p), 1e-6)
+                if classifier.State() == TopAbs_IN:
+                    return True
+        return False
+
+    def filled(p):
+        """Whether there is material around the point, measured by volume."""
+        cube = Solid.makeBox(0.02, 0.02, 0.02, V(*(t - 0.01 for t in p)))
+        return sum(q.intersect(cube).Volume() for q in pieces) > cube.Volume() / 2
+
     def want(p, v, m):
-        if s.isInside(V(*p), 1e-6) != v:
+        # The classifier is wrong at a few unlucky points, so confirm a mismatch by volume
+        if inside(p) != v and filled(p) != v:
             E.append(m + str([round(t, 2) for t in p]))
 
     for sx, sy, x, y in ((1, 1, x0, y0), (-1, 1, x1, y0), (1, -1, x0, y1), (-1, -1, x1, y1)):
@@ -184,7 +219,8 @@ def check_base(c):
                     want((x + ix * k, y + iy * k, z), True, "filler")
     # A bin fits in the first and last cell, with a little play to the sides and none below
     for i, j in {(0, 0), (d["cellsX"] - 1, d["cellsY"] - 1)}:
-        at = lambda x, y, z: s.intersect(foot.translate(V(42 * i + x, 42 * j + y, z))).Volume()
+        at = lambda x, y, z: sum(q.intersect(foot.translate(V(42 * i + x, 42 * j + y, z))).Volume() for q in near)
+        near = [q for q in pieces if q.BoundingBox().xmin < 42 * i < q.BoundingBox().xmax and q.BoundingBox().ymin < 42 * j < q.BoundingBox().ymax]
         for x, y in ((0, 0), (0.24, 0), (-0.24, 0), (0, 0.24), (0, -0.24)):
             if at(x, y, 0) > 1e-3:
                 E.append(f"bin collides at {x}, {y}")
@@ -193,6 +229,22 @@ def check_base(c):
                 E.append(f"bin loose at {x}, {y}")
         if d["hasMagnets"] and at(0, 0, -0.05) < 1e-3:
             E.append("bin does not rest on the magnet holders")
+    # Pieces: as few as possible, as equal as possible, cut between grid cells, each with its own name
+    boxes = [p.BoundingBox() for p in pieces]
+    counts = []
+    for lo, hi, cells, before, after, bed in (("xmin", "xmax", d["cellsX"], l, r, d["bedX"]), ("ymin", "ymax", d["cellsY"], f, b, d["bedY"])):
+        spans = sorted({(round(getattr(q, lo), 2) + 0.0, round(getattr(q, hi), 2) + 0.0) for q in boxes})
+        got = len(spans), max(e - s for s, e in spans)
+        want_split = best_split(cells, before, after, bed) if d["hasSplit"] else (1, 42 * cells + before + after)
+        if got[0] != want_split[0] or abs(got[1] - want_split[1]) > 0.02:
+            E.append(f"split {got} want {want_split}")
+        for (_, end), (start, _) in zip(spans, spans[1:]):
+            if abs(end - start) > 0.02 or abs((start + 21) / 42 - round((start + 21) / 42)) > 1e-3:
+                E.append(f"bad seam {end} {start}")
+        counts.append(len(spans))
+    names = {o["v"] for o in c["ops"] if o["op"] == "name"}
+    if not len(pieces) == len(names) == counts[0] * counts[1]:
+        E.append(f"{len(pieces)} pieces, {len(names)} names")
     return n, E, s.Volume(), info
 
 

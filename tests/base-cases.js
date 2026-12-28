@@ -17,6 +17,9 @@ const base = {
   fillerRight: 0,
   fillerFront: 0,
   fillerBack: 0,
+  hasSplit: false,
+  bedX: 250,
+  bedY: 250,
 };
 const cases = [];
 const add = (n, o) => cases.push([`BASE-${n}`, { ...base, ...o }]);
@@ -63,5 +66,21 @@ for (const [hasMagnets, hasRoundedCorners, hasSolidFiller] of [
       fillerBack: b,
     });
 add("filler-hidden", { hasSolidFiller: false, fillerLeft: 20, fillerBack: 20 });
+for (const [name, o] of Object.entries({
+  "9x12": { cellsX: 9, cellsY: 12, bedX: 300, bedY: 300, hasMagnets: true },
+  "default-bed": { cellsX: 6, cellsY: 5 },
+  "fits": { cellsX: 6, cellsY: 6, bedX: 256, bedY: 256 },
+  "exact": { cellsX: 4, cellsY: 3, bedX: 126, bedY: 126 },
+  "one-axis": { cellsX: 7, cellsY: 2 },
+  "square": { cellsX: 7, cellsY: 3, bedX: 150, bedY: 100, hasRoundedCorners: false },
+  "uneven-bed": { cellsX: 7, cellsY: 5, bedX: 130, bedY: 180, hasMagnets: true },
+  "filler": { cellsX: 5, cellsY: 4, bedX: 130, bedY: 130, hasFiller: true, fillerLeft: 42, fillerRight: 5, fillerBack: 30 },
+  "filler-pockets": { cellsX: 5, cellsY: 4, bedX: 130, bedY: 130, hasFiller: true, hasSolidFiller: false, hasMagnets: true, fillerLeft: 42, fillerRight: 12, fillerFront: 20 },
+  "filler-11": { cellsX: 11, cellsY: 1, bedX: 256, hasFiller: true, fillerLeft: 42 },
+  "singles": { cellsX: 3, cellsY: 2, bedX: 100, bedY: 100, hasFiller: true, fillerLeft: 42, fillerRight: 42 },
+}))
+  add(`split-${name}`, { hasSplit: true, ...o });
+add("split-off", { cellsX: 7, cellsY: 1 });
+cases.push(["ERR-BASE-split", { ...base, cellsX: 1, hasSplit: true, bedX: 100, hasFiller: true, fillerLeft: 40, fillerRight: 40 }]);
 add("moved", { offsetX: 3, offsetY: -1, offsetZ: 3.8675309, hasMagnets: true, expectOffset: 3.87 });
 module.exports = cases;
