@@ -1,0 +1,111 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Gridfinity Mk2 User Guide</title><style>
+@page{size:Letter;margin:17mm 18mm 18mm;@bottom-left{content:"Gridfinity Mk2 User Guide";font:8pt "Helvetica Neue",Arial;color:#667}@bottom-right{content:counter(page) " / " counter(pages);font:8pt "Helvetica Neue",Arial;color:#667}}
+*{box-sizing:border-box}body{font:10pt/1.45 "Helvetica Neue",Arial,sans-serif;color:#1d2430;margin:0}
+h1{font-size:27pt;line-height:1.1;margin:0 0 2mm}h2{font-size:17pt;margin:0 0 3mm;color:#1f5a96;break-after:avoid}h3{font-size:11.5pt;margin:5mm 0 1.5mm;break-after:avoid}
+.new{break-before:page}p{margin:0 0 2.5mm}ol,ul{margin:0 0 3mm;padding-left:5.5mm}li{margin-bottom:1mm}
+.lead{font-size:12pt;color:#445;margin-bottom:4mm}figure{margin:3mm 0 4mm;break-inside:avoid}figure img{display:block;margin:0 auto;max-width:100%}
+figcaption{font-size:8.8pt;color:#556;text-align:center;margin-top:1.5mm}
+table{width:100%;border-collapse:collapse;font-size:9pt;line-height:1.35;margin:1mm 0 3mm}th{text-align:left;background:#e8f0f8;color:#1f5a96}th,td{padding:1.4mm 2mm;border-bottom:.25mm solid #d5dbe3;vertical-align:top}tr{break-inside:avoid}
+td:first-child{font-weight:600}.o td:first-child{width:36mm}.o td:nth-child(2){width:19mm}.o td:nth-child(3){width:31mm}
+.note{background:#fdf4e3;border-left:1.2mm solid #e0a030;padding:2.5mm 3.5mm;margin:3mm 0;break-inside:avoid}.ex{background:#eef4fa;border-left:1.2mm solid #4a86c0;padding:3mm 4mm;margin:3mm 0;break-inside:avoid}.ex>:last-child,.note>:last-child{margin-bottom:0}
+.cap{display:grid;font-size:9pt;line-height:1.35;text-align:center;gap:4mm;margin-top:2mm}.c3{grid-template-columns:repeat(3,1fr)}.c4{grid-template-columns:repeat(4,1fr)}.two{display:grid;grid-template-columns:1fr 1fr;gap:7mm;align-items:center}a{color:#1f5a96}
+.pc{position:relative;width:104mm;margin:0 auto}.pc span{position:absolute;transform:translate(-50%,-50%);background:#fff;border:.3mm solid #456;border-radius:1mm;padding:.8mm 2mm;font-size:8.5pt;font-weight:600;text-align:center;line-height:1.25;white-space:nowrap}
+</style></head><body>
+<h1>Gridfinity Mk2</h1><p class="lead">Two Onshape custom features that make Gridfinity bins and the baseplates they sit in.</p>
+<figure><img src="images/hero.png" style="height:70mm" alt="Three bins on a 4x3 base"><figcaption>A 4x3 base with a divided 2x2 bin, a 1x1 bin and a 1x2 bin.</figcaption></figure>
+<p><b>Gridfinity Bin Mk2</b> makes bins in any size, including fractional heights such as 3.5 units, with the wall thickness you choose. <b>Gridfinity Base Mk2</b> makes the baseplates, with optional magnets, filler to fit a drawer, and splitting for smaller print beds. Both work with other standard Gridfinity parts.</p>
+<h2 style="margin-top:6mm">Add the features to your toolbar</h2>
+<p>You do this once. The features then appear in the toolbar of all your documents.</p>
+<ol><li>Copy the link of the Gridfinity Mk2 document from your browser's address bar.</li>
+<li>Open your own document and go to a Part Studio.</li>
+<li>In the feature toolbar, click the button to add custom features.</li>
+<li>Paste the link into the search box and click the document when it appears.</li>
+<li>Select <b>Gridfinity Bin Mk2</b> and <b>Gridfinity Base Mk2</b>, then close the dialog.</li></ol>
+<div class="note"><p><b>Work in progress.</b> Options and defaults may still change. Print one small bin and base to check the fit before you print a batch.</p></div>
+
+<h2 class="upd" style="margin-top:7mm">Get a newer version</h2>
+<p>Onshape keeps your parts on the version you used until you update them. When a newer one is available, the link icon next to the feature turns blue. Right-click the feature and choose <b>Update linked document</b>. Check your parts afterward, as defaults and shapes may have changed.</p>
+<p>The toolbar button keeps its old version. To change that, remove the feature from the toolbar and add it again.</p>
+
+<h2 class="new">Make your first bin and base</h2>
+<ol><li>Click <b>Gridfinity Bin Mk2</b> in the toolbar. You don't need a sketch.</li>
+<li>Set <b>Width</b> and <b>Length</b> in cells and <b>Height</b> in units, then accept.</li>
+<li>Click <b>Gridfinity Base Mk2</b>, set its width and length, and accept. The bin sits in the base.</li>
+<li>In the Parts list, right-click each part, choose <b>Export</b>, and save it in a format your slicer opens, such as 3MF or STL.</li></ol>
+<p>Parts are named after their settings, for example "Classic bin 2x1x3.5U stacking".</p>
+<p>Onshape remembers the values you used last, so the dialogs may not open with the defaults listed in this guide.</p>
+<h3>How sizes work</h3>
+<table><tr><th>Measure</th><th>Size</th></tr>
+<tr><td>One cell</td><td>42 x 42 mm. Width runs left to right (X), length runs front to back (Y).</td></tr>
+<tr><td>Outside of a bin</td><td>0.5 mm less than its cells: a 2x1 bin is 83.5 x 41.5 mm.</td></tr>
+<tr><td>One height unit (1U)</td><td>7 mm, measured from the bottom of the feet.</td></tr>
+<tr><td>Stacking lip</td><td>Adds 4.4 mm on top of the height. A 3U bin with a lip is 25.4 mm tall.</td></tr>
+<tr><td>Depth inside a Classic bin</td><td>7 mm for each unit after the first: 14 mm for 3U. The lip adds 4.4 mm above that.</td></tr>
+<tr><td>Base</td><td>4.6 mm high. Bins sink into it, so it adds no height unless it has magnets.</td></tr></table>
+<div class="ex"><h3 style="margin-top:0">Example: the tallest bin for a drawer</h3>
+<p>The drawer has 50 mm of space, the bin has a lip, and the base holds 3 mm magnets, which raise the bin by 4 mm. Leave 1 mm free at the top:</p>
+<p>50 &minus; 1 &minus; 4.4 (lip) &minus; 4 (magnets) = 40.6 mm. Divided by 7 mm, that is <b>5.8 units</b>.</p></div>
+<h3>Arrange several parts</h3>
+<p>The <b>Position</b> settings move a part without changing it. X and Y count in half cells, so 2 moves it one full cell. Z counts in height units.</p>
+<p>To put a bin to the right of a 2-cell-wide one, set its X offset to 4. A bin and a base with the same position line up.</p>
+
+<h2 class="new">Bins</h2>
+<h3 style="margin-top:0">Choose a style</h3>
+<figure><img src="images/styles.png" style="width:150mm" alt="Cross-sections of the three styles"><div class="cap c3" style="width:158mm;margin:2mm auto 0"><div><b>Classic</b><br>Flat floor above solid feet. Allows every option.</div><div><b>Light</b><br>Hollow feet: deeper and less material. No scoop, magnets or screws.</div><div><b>Solid</b><br>Filled to the top. A block to cut your own shapes into.</div></div></figure>
+<h3>Bin options</h3>
+<table class="o"><tr><th>Option</th><th>Default</th><th>Range</th><th>What it does</th></tr>
+<tr><td>Width, Length</td><td>1 cell</td><td>1 to 42</td><td>Size in cells of 42 mm.</td></tr>
+<tr><td>Height</td><td>3 units</td><td>1 to 100</td><td>Fractions are allowed, to 2 decimal places.</td></tr>
+<tr><td>Wall thickness</td><td>1.2 mm</td><td>0.8 to 4 mm</td><td>Outer walls, and the floor of Light bins. Bins stack at any thickness.</td></tr>
+<tr><td>Inside fillet</td><td>0.6 mm</td><td>0 to 2 mm</td><td>Rounds the joints between floor, walls and dividers to strengthen them. Classic only.</td></tr>
+<tr><td>Stacking lip</td><td>On</td><td></td><td>Lets another bin sit on top. Turn it off to save 4.4 mm.</td></tr>
+<tr><td>Scoop</td><td>Off</td><td></td><td>A curved front, so small parts slide out easily. Classic only.</td></tr>
+<tr><td>Label shelf</td><td>Off</td><td>3 to 25 mm deep, up to 10 mm below the top</td><td>A shelf along the back for a label. 6 mm deep and level with the top of the bin, below the lip, unless you change it.</td></tr>
+<tr><td>Magnet holes</td><td>Off</td><td>1 to 9 mm wide, 1 to 5 mm deep</td><td>Four per cell, under the feet. Made for 6 x 3 mm magnets unless you change it. Not in Light.</td></tr>
+<tr><td>Diameter clearance</td><td>0.1 mm</td><td>0 to 0.5 mm</td><td>Added to the magnet diameter. Raise it if magnets don't go in, lower it if they are loose.</td></tr>
+<tr><td>Screw holes</td><td>Off</td><td>2 to 6 mm deep</td><td>Four per cell, for M3, M4, M5 or a custom diameter. Not in Light.</td></tr>
+<tr><td>Divide width, Divide length</td><td>Off</td><td>2 to 50 each</td><td>Splits the bin into compartments. See the next page.</td></tr>
+<tr><td>Divider thickness</td><td>0.8 mm</td><td>0.4 to 4 mm</td><td>Separate from the outer walls.</td></tr></table>
+
+<h2 class="new">Bin details</h2>
+<h3 style="margin-top:0">Compartments</h3>
+<p>Turn on <b>Divide width</b>, <b>Divide length</b> or both, and enter the number of compartments. They are equal unless you add sizes to the <b>Custom widths</b> or <b>Custom lengths</b> list. Widths start from the left, lengths from the front.</p>
+<table><tr><th style="width:36mm">Size by</th><th>Meaning</th></tr><tr><td>Length</td><td>An exact inside size.</td></tr><tr><td>% of bin</td><td>A share of the total compartment space, not counting walls and dividers.</td></tr><tr><td>% of space left</td><td>A share of what the compartments before it have left over.</td></tr></table>
+<p>Compartments you don't list share the remaining space equally. Always leave at least one unlisted.</p>
+<div class="ex two" style="grid-template-columns:1fr 62mm"><div><h3 style="margin-top:0">Example: a 3x2 bin</h3><p>Three compartments across the width, with two listed: a <b>Length</b> of 30 mm, then <b>70% of space left</b>. The third gets the rest.</p><p>The widths are 30, 64 and 27.5 mm. The length is divided into two equal rows.</p></div><img src="images/comp.png" style="width:62mm" alt="Bin with custom compartments from above"></div>
+<div class="two"><div><h3>Label shelf and scoop</h3><p>They appear at the back and the front of the bin. With <b>Divide length</b> on, you can add them to every row instead.</p><p>Both shrink to fit a short bin. If there is no room at all, the feature leaves them out and shows a message.</p></div><figure><img src="images/scoop.png" style="height:46mm" alt="Cut bin with scoop and label shelf"><figcaption>Cut open: label shelf at the back (left), scoop at the front (right).</figcaption></figure></div>
+<div class="two"><figure><img src="images/under.png" style="height:44mm" alt="Underside with magnet and screw holes"><figcaption>Magnet and screw holes together, seen from below.</figcaption></figure><div><h3>Magnets and screws</h3><p>Turn on both and the screw holes continue above the magnet holes. <b>Screw hole depth</b> is measured from the bottom of the bin, so it has to be more than the magnet hole depth.</p><p>M3, M4 and M5 holes are 2.8, 3.7 and 4.6 mm wide, slightly undersized so that the screw cuts its own thread. For heat-set inserts, choose <b>Custom</b> and enter the hole diameter the insert maker recommends.</p></div></div>
+
+<h2 class="new">Bases</h2>
+<figure><img src="images/bases.png" style="width:170mm" alt="Four kinds of base"><div class="cap c4"><div><b>Plain</b></div><div><b>Magnet holes</b></div><div><b>Solid filler</b><br>left and back</div><div><b>Filler with pockets</b><br>left and back</div></div></figure>
+<table class="o"><tr><th>Option</th><th>Default</th><th>Range</th><th>What it does</th></tr>
+<tr><td>Width, Length</td><td>2 cells</td><td>1 to 42</td><td>Size in cells of 42 mm.</td></tr>
+<tr><td>Rounded corners</td><td>On</td><td></td><td>Turn off for separate bases that sit side by side.</td></tr>
+<tr><td>Magnet holes</td><td>Off</td><td>1 to 9 mm wide, 1 to 5 mm deep</td><td>Four per cell, with the same settings as for bins. The base gets taller by the hole depth plus 1 mm.</td></tr>
+<tr><td>Filler space</td><td>Off</td><td>0 to 42 mm per side</td><td>Adds a border on the left, right, front and back.</td></tr>
+<tr><td>Solid filler</td><td>On</td><td></td><td>Turn off to save material with pockets. Filler narrower than 10 mm is always solid.</td></tr>
+<tr><td>Split to fit bed</td><td>Off</td><td>100 to 2000 mm, 250 by default</td><td>Divides a large base into the fewest pieces that fit your print bed.</td></tr></table>
+<h3>Magnets in a base</h3>
+<p>Magnets go in from the top. A smaller hole underneath lets you push them out again. Before you fit them all, check that the magnets in the bin and the base attract each other.</p>
+<h3>Split a large base</h3>
+<p>Turn on <b>Split to fit bed</b> and enter the usable size of your bed. Leave room for a brim and for areas the printer cannot reach. Each piece becomes its own part, numbered from left to right, then from front to back.</p>
+<p>The pieces have no joints. The sides of a drawer, or bins that span two pieces, hold them together.</p>
+
+<h2 class="new">Example: fill a drawer</h2>
+<p>The drawer is 400 mm wide and 300 mm long inside, and the printer has a usable bed of 250 x 250 mm.</p>
+<ol><li><b>Measure</b> the drawer in several places and use the smallest numbers.</li>
+<li><b>Take off 1 mm</b> each way, so that the base drops in easily: 399 x 299 mm.</li>
+<li><b>Count the cells.</b> Divide by 42 and round down: 9 cells wide and 7 cells long, or 378 x 294 mm.</li>
+<li><b>Share out the rest as filler.</b> The width has 21 mm left: 10.5 mm for the left and for the right. The length has 5 mm left: 2.5 mm for the front and for the back.</li>
+<li><b>Turn on Split to fit bed</b> with a width and length of 250 mm.</li></ol>
+<figure><div class="pc"><img src="images/drawer.png" style="width:104mm" alt="Drawer base in four pieces"><span style="left:27%;top:73%">Piece 1<br>220.5 x 170.5 mm</span><span style="left:78.5%;top:73%">Piece 2<br>178.5 x 170.5 mm</span><span style="left:27%;top:20.5%">Piece 3<br>220.5 x 128.5 mm</span><span style="left:78.5%;top:20.5%">Piece 4<br>178.5 x 128.5 mm</span></div><figcaption>The result from above, with the pieces moved apart. The front of the drawer is at the bottom.</figcaption></figure>
+<p>To put all the filler on one side, enter it there and leave the other side at 0.</p>
+<h2 style="margin-top:7mm">If something goes wrong</h2>
+<table><tr><th style="width:62mm">What you see</th><th>What to do</th></tr>
+<tr><td>"The bin is too shallow for&hellip;"</td><td>The bin was made without the parts it names. Increase the height if you want them.</td></tr>
+<tr><td>"The compartments do not fit."</td><td>Use fewer or smaller compartments, or thinner dividers.</td></tr>
+<tr><td>"List at least one size fewer than the number of compartments."</td><td>Remove a size from the custom list, or add a compartment. The last one takes the space left.</td></tr>
+<tr><td>"The filler space does not fit on the bed."</td><td>Use less filler or enter a larger bed.</td></tr>
+<tr><td>An option is missing</td><td>It may not apply to the bin's style. Classic shows them all.</td></tr></table>
+<p style="margin-top:5mm;font-size:9pt;color:#556;break-inside:avoid">Source code, under the MIT license: <a href="https://github.com/jcostom/gfgenmk2">github.com/jcostom/gfgenmk2</a><br>Gridfinity was created by <a href="https://www.youtube.com/@ZackFreedman">Zack Freedman</a>.</p>
+</body></html>

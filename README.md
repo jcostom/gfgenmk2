@@ -12,6 +12,8 @@ Two Onshape custom features for [Gridfinity](https://gridfinity.xyz):
 
 They work on their own and with other standard Gridfinity parts.
 
+**[User guide (PDF)](docs/gridfinity-mk2-guide.pdf):** how to use both features, with pictures and examples.
+
 ## Install
 
 The features consist of three Feature Studios, which have to be in the same Onshape document:
@@ -107,6 +109,22 @@ python3.12 -m venv .venv
 ```
 
 They check geometry, not FeatureScript syntax, so also commit the code in Onshape after a change.
+
+## User guide
+
+The PDF is made from [docs/source/guide.html](docs/source/guide.html). After a change to the text, build it
+again with a Chromium-based browser (Microsoft Edge on a Mac, unless you set `BROWSER`):
+
+```sh
+docs/source/build.sh
+```
+
+After a change to the shape of the parts, first render the pictures again, with the Python environment of
+the tests:
+
+```sh
+.venv/bin/python docs/source/render-images.py
+```
 
 ## Credits
 
