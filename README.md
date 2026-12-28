@@ -1,41 +1,49 @@
-# Gridfinity Bin Mk2
+# Gridfinity Mk2
 
 > [!WARNING]
 > **Work in progress.** Options and defaults may still change, and updating can alter bins you have
 > already made. Print one small bin and check the fit before you print a batch.
 
-An Onshape custom feature that generates [Gridfinity](https://gridfinity.xyz) bins, with fractional
-heights and adjustable wall thickness. A 3.5U bin is as easy as a 3U one.
+Two Onshape custom features for [Gridfinity](https://gridfinity.xyz):
 
-It makes bins only. Use any standard Gridfinity base generator for the baseplates.
+- **Gridfinity Bin Mk2** makes bins with fractional heights and adjustable wall thickness. A 3.5U bin
+  is as easy as a 3U one.
+- **Gridfinity Base Mk2** makes the baseplates, with optional magnets and filler space.
+
+They work on their own and with other standard Gridfinity parts.
 
 ## Install
 
-1. In an Onshape document, create a Feature Studio.
-2. Replace its contents with [gridfinity-bin-mk2.fs](gridfinity-bin-mk2.fs).
-3. Set up or remove the icon as described below. The code won't work in your document until you do.
-4. Commit, then add **Gridfinity Bin Mk2** to your toolbar as a custom feature.
+The features consist of three Feature Studios, which have to be in the same Onshape document:
 
-### Icon
+| Feature Studio | Code | Icon |
+| --- | --- | --- |
+| Common, shared by both features | [gfmk2-common.fs](gfmk2-common.fs) | |
+| Bin | [gfmk2-bin.fs](gfmk2-bin.fs) | <img src="imgAssets/bin-icon.svg" width="32" height="32" alt=""> [bin-icon.svg](imgAssets/bin-icon.svg) |
+| Base | [gfmk2-base.fs](gfmk2-base.fs) | <img src="imgAssets/base-icon.svg" width="32" height="32" alt=""> [base-icon.svg](imgAssets/base-icon.svg) |
 
-<img src="imgAssets/bin-icon.svg" width="64" height="64" alt="Gridfinity bin icon">
+1. Create the Feature Studios and replace their contents with the code. You can leave out the bin or the
+   base, but not the common one.
+2. Import the SVG files into the same document. Each becomes its own tab.
+3. In the bin and the base, replace the imports of the common code and the icon, as described below.
+4. Commit all of them, then add the bin and base features to your toolbar as custom features.
 
-The `BinIcon::import` line near the top of the code contains IDs that only work in the author's Onshape
-document.
+### Imports
 
-**To use the icon:**
+The bin and the base each have two imports near the top with IDs that only work in the author's Onshape
+document: one for the common code and one for the icon. To replace them:
 
-1. Import [bin-icon.svg](imgAssets/bin-icon.svg) into the same Onshape document. It becomes its own tab.
-2. In the Feature Studio, delete the `BinIcon::import` line. With the cursor in its place, use the import
-   button to select the icon's tab. Onshape inserts an `import(...)` line.
-3. Put `BinIcon::` in front of that line, so it reads `BinIcon::import(...)`.
+1. Delete the `import(...)` line below "Shared code". With the cursor in its place, use the import button
+   to select the Feature Studio with the common code. Onshape inserts a new `import(...)` line.
+2. Do the same for the `BinIcon::import(...)` line and the tab of the icon, then put `BinIcon::` in front of
+   the new line. In the base, this is `BaseIcon::`.
 
-**To go without it:** delete the `BinIcon::import` line and the `"Icon" : BinIcon::BLOB_DATA,` line just
-above the feature. Onshape then shows its generic icon.
+To go without an icon, delete its import and the `"Icon"` line just above the feature. Onshape then shows
+its generic icon.
 
-Do the same again when you paste in a newer version, or keep your own `BinIcon::import` line.
+When you paste in a newer version, keep your own import lines.
 
-## Options
+## Bin options
 
 | Option | Default | Range |
 | --- | --- | --- |
@@ -62,17 +70,35 @@ Onshape remembers the last values you used, so the dialog may open with those in
 Scoops and label shelves shrink to fit short bins. If there is no room for one, the feature leaves
 it out and says so.
 
+## Base options
+
+| Option | Default | Range |
+| --- | --- | --- |
+| Width and length | 2 cells | 1 to 42 cells of 42 mm |
+| Position | 0 | Half cells in X and Y, height units in Z |
+| Rounded corners | On | Turn off for plates that sit side by side |
+| Magnet holes | Off | 6 x 3 mm magnets by default, 1 to 9 mm diameter, 1 to 5 mm deep |
+| Magnet diameter clearance | 0.1 mm | 0 to 0.5 mm, added to the magnet diameter |
+| Filler space | Off | 0 to 42 mm on each side, such as to fill a drawer |
+| Solid filler | On | Turn off to save material with pockets; filler narrower than 10 mm is always solid |
+
+The plate is 4.6 mm high and open at the bottom. Magnets add their depth plus 1 mm below it. They go in
+from the top, and a smaller hole underneath lets you push them out again.
+
+A bin and a base with the same position line up in Onshape: bins rest at Z = 0, and magnet holders reach
+below it.
+
 ## Tests
 
-The tests run the feature outside Onshape and rebuild the result with
+The tests run the features outside Onshape and rebuild the result with
 [CadQuery](https://github.com/CadQuery/cadquery) to measure it. They need Node.js and a Python
 version that CadQuery supports, such as 3.12.
 
 ```sh
 python3.12 -m venv .venv
 .venv/bin/pip install -r tests/requirements.txt
-.venv/bin/python tests/run.py          # all cases, about a minute
-.venv/bin/python tests/run.py LIGHT    # only cases with LIGHT in the name
+.venv/bin/python tests/run.py          # all cases, one to two minutes
+.venv/bin/python tests/run.py BASE     # only cases with BASE in the name
 ```
 
 They check geometry, not FeatureScript syntax, so also commit the code in Onshape after a change.

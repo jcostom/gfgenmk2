@@ -1,8 +1,8 @@
-"""Geometry tests for gridfinity-bin-mk2.fs.
+"""Geometry tests for the bin and base features.
 
-trace.js records the operations the feature performs for each test case. This script rebuilds them
+trace.js records the operations a feature performs for each test case. This script rebuilds them
 with CadQuery and measures the result: outside dimensions, wall, divider and floor thickness,
-compartment count, holes, and whether bins stack without colliding.
+compartment count, holes, whether bins stack without colliding, and whether they fit the base.
 
 Usage: python tests/run.py [text]    (only run cases whose name contains the text)
 """
@@ -12,7 +12,15 @@ from multiprocessing import Pool
 from cadquery import Vector as V, Edge, Wire, Face, Solid, Plane
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FEATURE = os.path.join(HERE, "..", "gridfinity-bin-mk2.fs")
+FEATURES = {k: os.path.join(HERE, "..", f"gfmk2-{k}.fs") for k in ("bin", "base")}
+
+
+def trace(kind):
+    cmd = ["node", os.path.join(HERE, "trace.js"), FEATURES[kind], os.path.join(HERE, f"{kind}-cases.js")]
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    if result.returncode:
+        sys.exit(result.stderr)
+    return json.loads(result.stdout)
 
 
 def build(ops):
@@ -108,7 +116,89 @@ def build(ops):
     return B, info
 
 
+def check_base(c):
+    n, d = c["n"], c["d"]
+    E = []
+    if c.get("err"):
+        return n, [c["err"]], 0, []
+    try:
+        B, info = build(c["ops"])
+        foot = build(c["bin"])[0][0][1]
+    except Exception as e:
+        return n, [f"{type(e).__name__}: {e}"], 0, []
+    if len(B) != 1:
+        return n, [f"{len(B)} bodies"], 0, info
+    dx, dy, dz = d["offsetX"] * 21, d["offsetY"] * 21, d.get("expectOffset", d["offsetZ"]) * 7
+    s = B[0][1].translate(V(-dx, -dy, -dz))
+    if not s.isValid():
+        E.append("invalid")
+    l, r, f, b = [d["filler" + k] if d["hasFiller"] else 0 for k in ("Left", "Right", "Front", "Back")]
+    x0, y0, x1, y1 = -21 - l, -21 - f, 42 * d["cellsX"] - 21 + r, 42 * d["cellsY"] - 21 + b
+    bottom = -d["magnetDepth"] - 1 if d["hasMagnets"] else 0
+    bb = s.BoundingBox()
+    for g, x in zip((bb.xmin, bb.ymin, bb.zmin, bb.xmax, bb.ymax, bb.zmax), (x0, y0, bottom, x1, y1, 4.6)):
+        if abs(g - x) > 2e-3:
+            E.append(f"bbox {g:.3f} want {x:.3f}")
+
+    def want(p, v, m):
+        if s.isInside(V(*p), 1e-6) != v:
+            E.append(m + str([round(t, 2) for t in p]))
+
+    for sx, sy, x, y in ((1, 1, x0, y0), (-1, 1, x1, y0), (1, -1, x0, y1), (-1, -1, x1, y1)):
+        want((x + sx * 1.0, y + sy * 1.0, 0.1), not d["hasRoundedCorners"], "corner")
+        want((x + sx * 1.3, y + sy * 1.3, 0.1), True, "corner cut too deep")
+    for i in range(d["cellsX"]):
+        for j in range(d["cellsY"]):
+            cx, cy = 42 * i, 42 * j
+            for z in (bottom + 0.05, -0.05, 0.05):
+                want((cx, cy, z), False, "not open")
+            # Pocket wall at each height of the profile
+            for z, inset in ((0.35, 2.5), (1.6, 2.15), (3.5, 1.15)):
+                for k in (-1, 1):
+                    want((cx + k * (21 - inset - 0.03), cy, z), False, "pocket narrow")
+                    want((cx + k * (21 - inset + 0.03), cy, z), True, "pocket wide")
+                    want((cx, cy + k * (21 - inset - 0.03), z), False, "pocket narrow")
+                    want((cx, cy + k * (21 - inset + 0.03), z), True, "pocket wide")
+            if d["hasMagnets"]:
+                rad, q = (d["magnetDiameter"] + d["magnetClearance"]) / 2, d["magnetDepth"]
+                for kx in (-1, 1):
+                    for ky in (-1, 1):
+                        hx, hy = cx + 13 * kx, cy + 13 * ky
+                        want((hx - kx * (rad - 0.03), hy, -q + 0.03), False, "magnet")
+                        want((hx - kx * (rad + 0.03), hy, -q + 0.03), True, "magnet")
+                        want((hx - kx * (rad + 1.77), hy, -0.03), True, "holder thin")
+                        want((hx - kx * (rad + 1.83), hy, -0.03), False, "holder thick")
+                        want((hx - kx * (rad / 2 - 0.03), hy, bottom + 0.03), False, "push hole")
+                        want((hx - kx * (rad / 2 + 0.03), hy, bottom + 0.03), True, "push hole")
+                        want((hx - kx * rad * 0.8, hy, -q - 0.03), True, "magnet floor")
+    # Filler space is solid right up to the pockets of the cells, or has its own pocket if it is wide enough
+    for size, x, y, ix, iy in ((l, x0, 0, 1, 0), (r, x1, 0, -1, 0), (f, 0, y0, 0, 1), (b, 0, y1, 0, -1)):
+        if size:
+            has_pocket = not d["hasSolidFiller"] and size >= 10
+            for z in (bottom + 0.05, 0.05, 1.6, 4.55):
+                if has_pocket:
+                    want((x + ix * 2, y + iy * 2, 1.6), True, "filler wall")
+                    want((x + ix * size / 2, y + iy * size / 2, z), False, "filler not open")
+                    continue
+                for k in (0.05, size / 2, size - 0.05):
+                    want((x + ix * k, y + iy * k, z), True, "filler")
+    # A bin fits in the first and last cell, with a little play to the sides and none below
+    for i, j in {(0, 0), (d["cellsX"] - 1, d["cellsY"] - 1)}:
+        at = lambda x, y, z: s.intersect(foot.translate(V(42 * i + x, 42 * j + y, z))).Volume()
+        for x, y in ((0, 0), (0.24, 0), (-0.24, 0), (0, 0.24), (0, -0.24)):
+            if at(x, y, 0) > 1e-3:
+                E.append(f"bin collides at {x}, {y}")
+        for x, y in ((0.3, 0), (-0.3, 0), (0, 0.3), (0, -0.3)):
+            if at(x, y, 0) < 1e-3:
+                E.append(f"bin loose at {x}, {y}")
+        if d["hasMagnets"] and at(0, 0, -0.05) < 1e-3:
+            E.append("bin does not rest on the magnet holders")
+    return n, E, s.Volume(), info
+
+
 def one(c):
+    if "bin" in c:
+        return check_base(c)
     n, d = c["n"], c["d"]
     E = []
     if c.get("err"):
@@ -228,10 +318,9 @@ def one(c):
 
 
 if __name__ == "__main__":
-    trace = subprocess.run(["node", os.path.join(HERE, "trace.js"), FEATURE], capture_output=True, text=True)
-    if trace.returncode:
-        sys.exit(trace.stderr)
-    C = [c for c in json.loads(trace.stdout) if len(sys.argv) < 2 or sys.argv[1] in c["n"]]
+    bins, bases = trace("bin"), trace("base")
+    foot = next(c["ops"] for c in bins if c["n"] == "fillet-off")  # a 1x1 bin
+    C = [c for c in bins + [{**c, "bin": foot} for c in bases] if len(sys.argv) < 2 or sys.argv[1] in c["n"]]
     if not C:
         sys.exit("no matching cases")
     with Pool(max(1, min(8, (os.cpu_count() or 4) - 2))) as p:
